@@ -1,0 +1,48 @@
+[
+  {
+    "id": "E1",
+    "description": "Design traffic is 48 msa in Chapter 2 but 62 msa in Chapter 4",
+    "pages": [
+      5,
+      11
+    ]
+  },
+  {
+    "id": "E2",
+    "description": "Project length is 42.5 km in Chapter 1 but chainages in Chapter 3 sum to 41.8 km",
+    "pages": [
+      2,
+      8
+    ]
+  },
+  {
+    "id": "E3",
+    "description": "Culvert count is 38 in Chapter 5 but 36 in the BOQ",
+    "pages": [
+      14,
+      17
+    ]
+  },
+  {
+    "id": "E4",
+    "description": "BOQ line 'Granular Sub-Base (GSB)' has quantity x rate != amount (85,000 x 1,850 = 157,250,000 vs 165,000,000)",
+    "pages": [
+      17
+    ]
+  },
+  {
+    "id": "E5",
+    "description": "BOQ total != sum of line amounts",
+    "pages": [
+      17
+    ]
+  },
+  {
+    "id": "E6",
+    "description": "Chapter 7 is missing the land acquisition cost line that the Chapter 6 cost summary includes",
+    "pages": [
+      18,
+      22
+    ]
+  }
+]
