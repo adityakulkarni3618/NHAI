@@ -12,6 +12,7 @@ venv/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/next-env.d.ts
 frontend/.env.local
 frontend/.env*.local
 npm-debug.log*
@@ -21,3 +22,9 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Hackathon proprietary sample data & local submission archive
+sample_nhai_local/
+NHAI_DPR_AI_Proposal.docx
+NHAI_DPR_AI_Proposal.zip
+

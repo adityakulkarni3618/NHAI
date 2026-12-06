@@ -1,0 +1,622 @@
+{
+  "report_id": "ea923e20deb6",
+  "filename": "dpr_with_errors.pdf",
+  "record": {
+    "project_length_km": {
+      "value": 42.5,
+      "unit": "km",
+      "page": 2,
+      "chapter": "Chapter 1: Project Summary",
+      "source_text_snippet": "Project Length | 42.5 km | Main carriageway",
+      "confidence": 0.98
+    },
+    "design_traffic_msa": [
+      {
+        "value": 48.0,
+        "unit": "msa",
+        "page": 5,
+        "chapter": "Chapter 2: Traffic Survey",
+        "source_text_snippet": "Station T-1 (km 8+200) | 18,450 | 4,120 | 48 msa",
+        "confidence": 0.97
+      },
+      {
+        "value": 62.0,
+        "unit": "msa",
+        "page": 11,
+        "chapter": "Chapter 4: Pavement Design",
+        "source_text_snippet": "Design Traffic | 62 msa | Pavement Catalogue",
+        "confidence": 0.97
+      }
+    ],
+    "subgrade_cbr": {
+      "value": 8.0,
+      "unit": "%",
+      "page": 11,
+      "chapter": "Chapter 4: Pavement Design",
+      "source_text_snippet": "Design Subgrade CBR | 8.0 % | IRC:37-2018",
+      "confidence": 0.97
+    },
+    "culvert_count_report": {
+      "value": 38,
+      "unit": "nos",
+      "page": 14,
+      "chapter": "Chapter 5: Structures",
+      "source_text_snippet": "Box & Pipe Culverts | 38 | IRC:SP:13 | Total Culverts: 38",
+      "confidence": 0.97
+    },
+    "culvert_count_boq": {
+      "value": 36,
+      "unit": "nos",
+      "page": 17,
+      "chapter": "Chapter 6: BOQ & Cost",
+      "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+      "confidence": 0.97
+    },
+    "chainage_sections": [
+      {
+        "section_id": {
+          "value": "SEC-01",
+          "unit": "",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-01 | km 0+000 | km 12+500 | 12.50 | Plain",
+          "confidence": 0.98
+        },
+        "from_km": {
+          "value": 0.0,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-01 | km 0+000 | km 12+500 | 12.50 | Plain",
+          "confidence": 0.96
+        },
+        "to_km": {
+          "value": 12.5,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-01 | km 0+000 | km 12+500 | 12.50 | Plain",
+          "confidence": 0.96
+        },
+        "length_km": {
+          "value": 12.5,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-01 | km 0+000 | km 12+500 | 12.50 | Plain",
+          "confidence": 0.98
+        }
+      },
+      {
+        "section_id": {
+          "value": "SEC-02",
+          "unit": "",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-02 | km 12+500 | km 26+500 | 14.00 | Plain",
+          "confidence": 0.98
+        },
+        "from_km": {
+          "value": 12.5,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-02 | km 12+500 | km 26+500 | 14.00 | Plain",
+          "confidence": 0.96
+        },
+        "to_km": {
+          "value": 26.5,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-02 | km 12+500 | km 26+500 | 14.00 | Plain",
+          "confidence": 0.96
+        },
+        "length_km": {
+          "value": 14.0,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-02 | km 12+500 | km 26+500 | 14.00 | Plain",
+          "confidence": 0.98
+        }
+      },
+      {
+        "section_id": {
+          "value": "SEC-03",
+          "unit": "",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-03 | km 26+500 | km 41+800 | 15.30 | Rolling",
+          "confidence": 0.98
+        },
+        "from_km": {
+          "value": 26.5,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-03 | km 26+500 | km 41+800 | 15.30 | Rolling",
+          "confidence": 0.96
+        },
+        "to_km": {
+          "value": 41.8,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-03 | km 26+500 | km 41+800 | 15.30 | Rolling",
+          "confidence": 0.96
+        },
+        "length_km": {
+          "value": 15.3,
+          "unit": "km",
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "source_text_snippet": "SEC-03 | km 26+500 | km 41+800 | 15.30 | Rolling",
+          "confidence": 0.98
+        }
+      }
+    ],
+    "boq_lines": [
+      {
+        "item": {
+          "value": "Clearing and Grubbing",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Clearing and Grubbing | 170 | ha | 45,000 | 7,650,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 170.0,
+          "unit": "ha",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Clearing and Grubbing | 170 | ha | 45,000 | 7,650,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "ha",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Clearing and Grubbing | 170 | ha | 45,000 | 7,650,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 45000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Clearing and Grubbing | 170 | ha | 45,000 | 7,650,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 7650000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Clearing and Grubbing | 170 | ha | 45,000 | 7,650,000",
+          "confidence": 0.98
+        }
+      },
+      {
+        "item": {
+          "value": "Earthwork in Embankment",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Earthwork in Embankment | 950,000 | cum | 320 | 304,000,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 950000.0,
+          "unit": "cum",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Earthwork in Embankment | 950,000 | cum | 320 | 304,000,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "cum",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Earthwork in Embankment | 950,000 | cum | 320 | 304,000,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 320.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Earthwork in Embankment | 950,000 | cum | 320 | 304,000,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 304000000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Earthwork in Embankment | 950,000 | cum | 320 | 304,000,000",
+          "confidence": 0.98
+        }
+      },
+      {
+        "item": {
+          "value": "Granular Sub-Base (GSB)",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 85000.0,
+          "unit": "cum",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "cum",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 1850.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 165000000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000",
+          "confidence": 0.98
+        }
+      },
+      {
+        "item": {
+          "value": "Wet Mix Macadam (WMM)",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Wet Mix Macadam (WMM) | 92,000 | cum | 2,250 | 207,000,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 92000.0,
+          "unit": "cum",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Wet Mix Macadam (WMM) | 92,000 | cum | 2,250 | 207,000,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "cum",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Wet Mix Macadam (WMM) | 92,000 | cum | 2,250 | 207,000,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 2250.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Wet Mix Macadam (WMM) | 92,000 | cum | 2,250 | 207,000,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 207000000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Wet Mix Macadam (WMM) | 92,000 | cum | 2,250 | 207,000,000",
+          "confidence": 0.98
+        }
+      },
+      {
+        "item": {
+          "value": "Dense Bituminous Macadam (DBM)",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Dense Bituminous Macadam (DBM) | 46,000 | cum | 9,800 | 450,800,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 46000.0,
+          "unit": "cum",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Dense Bituminous Macadam (DBM) | 46,000 | cum | 9,800 | 450,800,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "cum",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Dense Bituminous Macadam (DBM) | 46,000 | cum | 9,800 | 450,800,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 9800.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Dense Bituminous Macadam (DBM) | 46,000 | cum | 9,800 | 450,800,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 450800000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Dense Bituminous Macadam (DBM) | 46,000 | cum | 9,800 | 450,800,000",
+          "confidence": 0.98
+        }
+      },
+      {
+        "item": {
+          "value": "Box and Pipe Culverts",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+          "confidence": 0.98
+        },
+        "qty": {
+          "value": 36.0,
+          "unit": "nos",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+          "confidence": 0.98
+        },
+        "unit": {
+          "value": "nos",
+          "unit": "",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+          "confidence": 0.98
+        },
+        "rate": {
+          "value": 1250000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+          "confidence": 0.98
+        },
+        "amount": {
+          "value": 45000000.0,
+          "unit": "INR",
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "source_text_snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000",
+          "confidence": 0.98
+        }
+      }
+    ],
+    "boq_total": {
+      "value": 1221950000.0,
+      "unit": "INR",
+      "page": 17,
+      "chapter": "Chapter 6: BOQ & Cost",
+      "source_text_snippet": "BOQ Total |  |  |  | 1,221,950,000",
+      "confidence": 0.98
+    },
+    "land_cost_in_summary": {
+      "value": 185.0,
+      "unit": "INR Crore",
+      "page": 18,
+      "chapter": "Chapter 6: BOQ & Cost",
+      "source_text_snippet": "Land Acquisition & R&R Cost | 185.00 | Chapter 7",
+      "confidence": 0.97
+    },
+    "land_cost_in_chapter7": {
+      "value": null,
+      "unit": "",
+      "page": null,
+      "chapter": null,
+      "source_text_snippet": "",
+      "confidence": 0.0
+    },
+    "design_speed_kmph": {
+      "value": 100.0,
+      "unit": "km/h",
+      "page": 2,
+      "chapter": "Chapter 1: Project Summary",
+      "source_text_snippet": "Design Speed | 100 km/h | Plain / rolling terrain",
+      "confidence": 0.96
+    },
+    "lane_width_m": {
+      "value": 3.5,
+      "unit": "m",
+      "page": 8,
+      "chapter": "Chapter 3: Geometric Design",
+      "source_text_snippet": "Carriageway Width (each side) | 7.0 m (2 x 3.5 m) | IRC:SP:84 Cl. 2.5",
+      "confidence": 0.94
+    },
+    "chapters_present": [
+      "Cover / Front Matter",
+      "Chapter 1: Project Summary",
+      "Chapter 2: Traffic Survey",
+      "Chapter 3: Geometric Design",
+      "Chapter 4: Pavement Design",
+      "Chapter 5: Structures",
+      "Chapter 6: BOQ & Cost",
+      "Chapter 7: Land Acquisition"
+    ]
+  },
+  "observations": [
+    {
+      "obs_id": "OBS-001",
+      "rule_id": "R1",
+      "severity": "Critical",
+      "chapter": "Chapter 2: Traffic Survey, Chapter 4: Pavement Design",
+      "page": 5,
+      "code_reference": "IRC:37-2018 Cl. 4.4 / MoRTH DPR Guidelines",
+      "finding": "[R1 | Design Traffic Consistency Across Chapters] Design traffic mismatch across chapters: 48.0 msa (Chapter 2: Traffic Survey, p.5); 62.0 msa (Chapter 4: Pavement Design, p.11).",
+      "evidence": [
+        {
+          "page": 5,
+          "chapter": "Chapter 2: Traffic Survey",
+          "snippet": "Station T-1 (km 8+200) | 18,450 | 4,120 | 48 msa"
+        },
+        {
+          "page": 11,
+          "chapter": "Chapter 4: Pavement Design",
+          "snippet": "Design Traffic | 62 msa | Pavement Catalogue"
+        }
+      ],
+      "suggested_action": "Reconcile the design traffic (msa) across Chapter 2 (Traffic Survey) and Chapter 4 (Pavement Design), and re-verify IRC:37 pavement layer thicknesses accordingly.",
+      "status": "pending",
+      "polish_mode": "template"
+    },
+    {
+      "obs_id": "OBS-002",
+      "rule_id": "R2",
+      "severity": "Critical",
+      "chapter": "Chapter 1: Project Summary / Chapter 3: Geometric Design",
+      "page": 2,
+      "code_reference": "IRC:SP:84 / NHAI Schedule-A Alignment Consistency",
+      "finding": "[R2 | Project Length vs Chainage Schedule Sum] Declared project length is 42.50 km (p.2), but Chapter 3 chainage sections sum to 41.80 km (difference 0.70 km, 1.65% > 0.5% tolerance).",
+      "evidence": [
+        {
+          "page": 2,
+          "chapter": "Chapter 1: Project Summary",
+          "snippet": "Project Length | 42.5 km | Main carriageway"
+        },
+        {
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "snippet": "SEC-01 | km 0+000 | km 12+500 | 12.50 | Plain"
+        },
+        {
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "snippet": "SEC-02 | km 12+500 | km 26+500 | 14.00 | Plain"
+        },
+        {
+          "page": 8,
+          "chapter": "Chapter 3: Geometric Design",
+          "snippet": "SEC-03 | km 26+500 | km 41+800 | 15.30 | Rolling"
+        }
+      ],
+      "suggested_action": "Reconcile total project length in Chapter 1 with the Chapter 3 alignment chainage schedule and Schedule-A corridor limits.",
+      "status": "pending",
+      "polish_mode": "template"
+    },
+    {
+      "obs_id": "OBS-003",
+      "rule_id": "R3",
+      "severity": "Major",
+      "chapter": "Chapter 5: Structures / Chapter 6: BOQ & Cost",
+      "page": 14,
+      "code_reference": "IRC:SP:13 / MoRTH BOQ Schedule Reconciliation",
+      "finding": "[R3 | Culvert Count Consistency (Structures Report vs BOQ)] Culvert count mismatch: Structures chapter reports 38 nos (p.14), whereas BOQ bills 36 nos (p.17).",
+      "evidence": [
+        {
+          "page": 14,
+          "chapter": "Chapter 5: Structures",
+          "snippet": "Box & Pipe Culverts | 38 | IRC:SP:13 | Total Culverts: 38"
+        },
+        {
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "snippet": "Box and Pipe Culverts | 36 | nos | 1,250,000 | 45,000,000"
+        }
+      ],
+      "suggested_action": "Update Chapter 5 cross-drainage structure inventory and Chapter 6 BOQ culvert line items so structure counts match across text, GADs, and estimates.",
+      "status": "pending",
+      "polish_mode": "template"
+    },
+    {
+      "obs_id": "OBS-004",
+      "rule_id": "R4",
+      "severity": "Critical",
+      "chapter": "Chapter 6: BOQ & Cost",
+      "page": 17,
+      "code_reference": "NHAI Works Manual / Financial Estimate Verification",
+      "finding": "[R4 | BOQ Line Arithmetic Verification (Qty x Rate == Amount)] BOQ arithmetic error in 'Granular Sub-Base (GSB)' (p.17): 85,000 x 1,850 = 157,250,000 INR, but stated amount is 165,000,000 INR.",
+      "evidence": [
+        {
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "snippet": "Granular Sub-Base (GSB) | 85,000 | cum | 1,850 | 165,000,000"
+        }
+      ],
+      "suggested_action": "Correct the arithmetic computation (Quantity x Unit Rate = Amount) in the Chapter 6 Bill of Quantities and regenerate dependent cost abstracts.",
+      "status": "pending",
+      "polish_mode": "template"
+    },
+    {
+      "obs_id": "OBS-005",
+      "rule_id": "R5",
+      "severity": "Critical",
+      "chapter": "Chapter 6: BOQ & Cost",
+      "page": 17,
+      "code_reference": "NHAI Cost Estimate & Abstract Arithmetic Integrity",
+      "finding": "[R5 | BOQ Total Reconciliation Against Sum of Line Amounts] BOQ Total mismatch on p.17: stated BOQ Total is 1,221,950,000 INR, while sum of extracted line amounts is 1,179,450,000 INR (difference 42,500,000 INR).",
+      "evidence": [
+        {
+          "page": 17,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "snippet": "BOQ Total |  |  |  | 1,221,950,000"
+        }
+      ],
+      "suggested_action": "Re-sum all BOQ line item amounts and update the BOQ Total and Abstract of Cost Summary in Chapter 6.",
+      "status": "pending",
+      "polish_mode": "template"
+    },
+    {
+      "obs_id": "OBS-006",
+      "rule_id": "R6",
+      "severity": "Major",
+      "chapter": "Chapter 6: BOQ & Cost / Chapter 7: Land Acquisition",
+      "page": 18,
+      "code_reference": "NHAI Model DPR Checklist (Land Acquisition & R&R Schedule)",
+      "finding": "[R6 | Cross-Reference Completeness (Cost Summary vs Land Acquisition Chapter)] Cross-reference gap: Cost Summary includes Land Acquisition & R&R Cost of 185.00 INR Crore (p.18), but supporting cost line is missing in Chapter 7 (Land Acquisition).",
+      "evidence": [
+        {
+          "page": 18,
+          "chapter": "Chapter 6: BOQ & Cost",
+          "snippet": "Land Acquisition & R&R Cost | 185.00 | Chapter 7"
+        }
+      ],
+      "suggested_action": "Furnish the supporting Land Acquisition & R&R cost breakdown table in Chapter 7 to substantiate the lump-sum provision included in the Chapter 6 Cost Summary.",
+      "status": "pending",
+      "polish_mode": "template"
+    }
+  ],
+  "stats": {
+    "page_count": 25,
+    "total_observations": 6,
+    "severity_counts": {
+      "Critical": 4,
+      "Major": 2,
+      "Minor": 0,
+      "Advisory": 0
+    },
+    "chapters_detected": 8,
+    "page_types": {
+      "table": 9,
+      "text": 16
+    },
+    "skipped_rules": [],
+    "processing_ms": 1882
+  }
+}
