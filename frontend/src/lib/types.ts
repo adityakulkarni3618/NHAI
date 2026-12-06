@@ -1,0 +1,61 @@
+export type Severity = "Critical" | "Major" | "Minor" | "Advisory";
+export type ReviewStatus = "pending" | "accepted" | "rejected";
+
+export interface ExtractedValue {
+  value: number | string | null;
+  unit: string;
+  page: number | null;
+  chapter: string | null;
+  source_text_snippet: string;
+  confidence: number;
+}
+
+export interface EvidenceItem {
+  page: number | null;
+  chapter: string | null;
+  snippet: string;
+}
+
+export interface Observation {
+  obs_id: string;
+  rule_id: string;
+  severity: Severity;
+  chapter: string;
+  page: number | null;
+  code_reference: string;
+  finding: string;
+  evidence: EvidenceItem[];
+  suggested_action: string;
+  status: ReviewStatus;
+  polish_mode: "template" | "llm" | "template_fallback";
+}
+
+export interface ProjectRecord {
+  project_length_km: ExtractedValue;
+  design_traffic_msa: ExtractedValue[];
+  subgrade_cbr: ExtractedValue;
+  culvert_count_report: ExtractedValue;
+  culvert_count_boq: ExtractedValue;
+  boq_total: ExtractedValue;
+  land_cost_in_summary: ExtractedValue;
+  land_cost_in_chapter7: ExtractedValue;
+  chapters_present: string[];
+}
+
+export interface AnalysisStats {
+  page_count: number;
+  total_observations: number;
+  severity_counts: Record<Severity, number>;
+  chapters_detected: number;
+  page_types: Record<string, number>;
+  skipped_rules: { rule_id: string; note: string }[];
+  processing_ms: number;
+}
+
+export interface AnalyzeResponse {
+  report_id: string;
+  filename: string;
+  record: ProjectRecord;
+  observations: Observation[];
+  stats: AnalysisStats;
+}

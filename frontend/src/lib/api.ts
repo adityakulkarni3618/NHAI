@@ -1,0 +1,57 @@
+import type { AnalyzeResponse } from "./types";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export const RESULT_STORAGE_KEY = "dprguard:latestResult";
+
+export async function checkHealth(): Promise<{ status: string }> {
+  const res = await fetch(`${API_BASE_URL}/health`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Health check failed (HTTP ${res.status})`);
+  }
+  return (await res.json()) as { status: string };
+}
+
+async function parseErrorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { detail?: string };
+    return body.detail || `Request failed with HTTP ${res.status}`;
+  } catch {
+    return `Request failed with HTTP ${res.status}`;
+  }
+}
+
+export async function analyzePdf(file: File): Promise<AnalyzeResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${API_BASE_URL}/analyze`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res));
+  }
+  return (await res.json()) as AnalyzeResponse;
+}
+
+export async function analyzeSample(
+  variant: "clean" | "errors"
+): Promise<AnalyzeResponse> {
+  const res = await fetch(`${API_BASE_URL}/analyze-sample/${variant}`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res));
+  }
+  return (await res.json()) as AnalyzeResponse;
+}
+
+export function csvDownloadUrl(reportId: string): string {
+  return `${API_BASE_URL}/report/${reportId}.csv`;
+}
+
+export function docxDownloadUrl(reportId: string): string {
+  return `${API_BASE_URL}/report/${reportId}.docx`;
+}
