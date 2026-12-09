@@ -80,3 +80,19 @@ def test_report_ttl_expiry_returns_404(monkeypatch: object) -> None:
 
     expired = client.get(f"/report/{report_id}.csv")
     assert expired.status_code == 404
+
+
+def test_analyze_sample_endpoints_and_missing_report_404() -> None:
+    clean_resp = client.post("/analyze-sample/clean")
+    assert clean_resp.status_code == 200
+    assert clean_resp.json()["stats"]["total_observations"] == 0
+
+    err_resp = client.post("/analyze-sample/errors")
+    assert err_resp.status_code == 200
+    assert err_resp.json()["stats"]["total_observations"] == 6
+
+    bad_variant = client.post("/analyze-sample/nonexistent")
+    assert bad_variant.status_code == 404
+
+    missing_docx = client.get("/report/missing123.docx")
+    assert missing_docx.status_code == 404
