@@ -14,6 +14,17 @@ import type { AnalyzeResponse } from "@/lib/types";
 
 const MAX_MB = 25;
 
+const CHECK_LIST = [
+  { id: "R1", label: "Traffic Consistency (Ch. 2 vs Ch. 4)" },
+  { id: "R2", label: "Length vs Chainage Sum (0.5% tol.)" },
+  { id: "R3", label: "Culvert Count (Structures vs BOQ)" },
+  { id: "R4", label: "BOQ Line Arithmetic (Qty x Rate)" },
+  { id: "R5", label: "BOQ Total vs Line Sum" },
+  { id: "R6", label: "Cost Summary vs Ch. 7 Cross-Ref" },
+  { id: "R7", label: "Required DPR Chapters (1-7)" },
+  { id: "R8", label: "IRC:SP:84 & IRC:37 Thresholds" },
+];
+
 export default function UploadPage() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -62,7 +73,7 @@ export default function UploadPage() {
     if (!selectedFile) return;
     setSubmitting(true);
     setError(null);
-    setStatusNote("Ingesting PDF, extracting schedules, and validating rules...");
+    setStatusNote("Reading PDF pages, extracting tables, and checking rules...");
     try {
       const data = await analyzePdf(selectedFile);
       storeAndNavigate(data);
@@ -79,8 +90,8 @@ export default function UploadPage() {
     setError(null);
     setStatusNote(
       variant === "errors"
-        ? "Running DPRGuard on synthetic DPR with planted discrepancies..."
-        : "Running DPRGuard on clean synthetic DPR..."
+        ? "Analyzing sample DPR with planted discrepancies..."
+        : "Analyzing clean sample DPR..."
     );
     try {
       const data = await analyzeSample(variant);
@@ -100,14 +111,14 @@ export default function UploadPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-            NHAI Hackathon 8.0 Prototype
+            NHAI Hackathon 8.0
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
             DPRGuard
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Automated technical schedule validation, cross-chapter consistency
-            checks, and evidence-backed observation drafting for highway DPRs.
+            Automated schedule checks, BOQ arithmetic verification, and
+            evidence-linked observation drafting for highway DPRs.
           </p>
         </div>
 
@@ -137,9 +148,9 @@ export default function UploadPage() {
           Upload DPR Document (PDF)
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Drag and drop a highway DPR PDF (up to {MAX_MB} MB) to extract project
-          parameters, verify BOQ arithmetic, and check cross-chapter
-          consistency.
+          Upload a highway DPR PDF (max {MAX_MB} MB) to extract project
+          parameters, verify BOQ line totals, and run cross-chapter consistency
+          checks.
         </p>
 
         <div
@@ -181,7 +192,7 @@ export default function UploadPage() {
               : "Drop a DPR PDF here, or click to browse"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            PDF only • Max {MAX_MB} MB • Document contents are never logged
+            PDF only | Max {MAX_MB} MB | Processed in memory without logging
           </p>
         </div>
 
@@ -227,15 +238,26 @@ export default function UploadPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-600">
-        <p className="font-semibold text-slate-800">
-          Human-in-the-Loop Appraisal Safeguard
-        </p>
-        <p className="mt-1 leading-relaxed">
-          DPRGuard assists NHAI Principal/Domain Experts and Appraisal
-          Committees. Every machine-generated observation links directly to its
-          extracted source page, table/text snippet, and referenced standard,
-          and requires officer review (Accept / Edit / Reject).
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Validation Rules Checked (R1-R8)
+        </h3>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {CHECK_LIST.map((rule) => (
+            <div
+              key={rule.id}
+              className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+            >
+              <span className="font-mono font-semibold text-blue-700">
+                {rule.id}
+              </span>
+              <span>{rule.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-slate-600">
+          All findings are draft observations linked to source pages, snippets,
+          and IRC/MoRTH references for review by the NHAI officer.
         </p>
       </section>
     </main>

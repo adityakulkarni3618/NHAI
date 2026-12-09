@@ -39,6 +39,8 @@ export interface ProjectRecord {
   boq_total: ExtractedValue;
   land_cost_in_summary: ExtractedValue;
   land_cost_in_chapter7: ExtractedValue;
+  design_speed_kmph: ExtractedValue;
+  lane_width_m: ExtractedValue;
   chapters_present: string[];
 }
 
