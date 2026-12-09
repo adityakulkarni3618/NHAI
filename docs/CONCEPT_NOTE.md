@@ -1,38 +1,38 @@
-# DPRGuard — Concept Note (NHAI Innovation Hackathon 8.0)
+# DPRGuard: Concept Note (NHAI Innovation Hackathon 8.0)
 
-## 1. Problem Understanding
-Detailed Project Reports (DPRs) for National Highway projects span thousands of pages across narrative reports, geometric design tables, traffic surveys, Bills of Quantities (BOQs), cost abstracts, General Arrangement Drawings (GADs), and land acquisition schedules. Manual appraisal faces four structural bottlenecks:
+## 1. Problem Context
+National Highway Detailed Project Reports (DPRs) often span thousands of pages across main reports, traffic surveys, geometric schedules, Bills of Quantities (BOQs), cost abstracts, General Arrangement Drawings (GADs), and land acquisition plans. Reviewing them manually creates four recurring problems:
 
-1. **Sample-based review**: Reviewing teams cannot exhaustively check every BOQ line, chainage segment, and cross-chapter reference under tight appraisal schedules.
-2. **Reviewer variance**: Depth and consistency of observations depend heavily on individual officer workload and experience.
-3. **Evolving technical references**: Checking compliance against IRC Codes, MoRTH Specifications, and NHAI circulars requires cross-referencing multiple documents simultaneously.
-4. **Late discovery of arithmetic & schedule mismatches**: Discrepancies between design traffic, structure counts, chainages, and BOQ quantities often surface during tender evaluation or execution.
+1. **Sample-based checking**: Tight appraisal timelines prevent officers from verifying every BOQ row, chainage section, and cross-chapter figure.
+2. **Inconsistency across reviews**: Observation depth varies depending on reviewer workload and domain background.
+3. **Manual standards lookup**: Checking geometric and pavement parameters against IRC Codes, MoRTH Specifications, and NHAI circulars takes significant manual effort.
+4. **Late error discovery**: Arithmetic mistakes, missing schedule items, and cross-chapter mismatches frequently surface only during tendering or construction.
 
 ## 2. Proposed Solution: DPRGuard
-**DPRGuard** is a deterministic-first, evidence-linked DPR review and validation assistant designed specifically to support NHAI Principal/Domain Experts and Appraisal Committees.
+**DPRGuard** is an automated DPR review and validation assistant built to support NHAI Principal/Domain Experts and Appraisal Committees.
 
-Unlike a generic document chatbot that summarizes text without guarantees, DPRGuard separates **exact numerical verification** from **language presentation**:
-- **Deterministic Extraction & Rule Engine**: Uses PDF layout/table parsing and regex extractors to capture structured project parameters with exact `(page, chapter, source_text_snippet, confidence)` provenance, never guessing missing fields (`null` with `confidence = 0`).
-- **Evidence-Linked Validation**: Executes auditable consistency, arithmetic, and completeness rules (`R1`–`R7`), attaching page numbers, extracted snippets, and applicable IRC/MoRTH/NHAI references to every finding.
-- **Official NHAI Severity Classification**: Categorizes observations into `Critical` (affecting approval), `Major`, `Minor`, and `Advisory`, paired with suggested compliance actions.
-- **Human-in-the-Loop Safeguard**: Every finding enters as `pending` for officer review (`Accept`, `Edit Text`, `Reject`) and exports directly to structured CSV and DOCX appraisal reports.
+Rather than acting as an open-ended document chatbot, DPRGuard splits **numerical verification** from **report drafting**:
+- **Deterministic Extraction**: Parses PDF text and tables into typed fields (`ProjectRecord`) with exact `(page, chapter, source_text_snippet, confidence)` metadata. Unfound fields stay `null` with `confidence = 0.0`.
+- **Rule-Based Validation**: Runs auditable consistency, arithmetic, and standards checks (`R1`-`R8`), attaching page citations, extracted snippets, and IRC/MoRTH references to every finding.
+- **NHAI Severity Tiers**: Classifies observations as `Critical`, `Major`, `Minor`, or `Advisory` with suggested compliance actions.
+- **Officer Sign-Off**: Every observation starts as `pending` in the workbench so the reviewing officer can `Accept`, `Edit`, or `Reject` findings before exporting CSV or DOCX reports.
 
-## 3. Methodology & 8-Layer Architecture
-1. **Document Ingestion**: Reads PDF streams via PyMuPDF and extracts grid tables via `pdfplumber`, classifying pages as `text`, `table`, `scanned`, or `drawing` (with safe OCR fallback when `pytesseract` is configured).
-2. **Chapter Segmentation**: Maps every page to its corresponding DPR chapter (`Chapter 1`–`Chapter 7`) via heading recognition.
-3. **Structured Evidence Extraction**: Builds a typed `ProjectRecord` (`pydantic`) capturing all occurrences of cross-referenced parameters (e.g., all design traffic values across chapters rather than overwriting with the first match).
-4. **Standards & Checklist Knowledge Base**: Externalized YAML checklist (`required_chapters.yaml`) and rule metadata linking checks to IRC:37, IRC:SP:84, IRC:SP:13, MoRTH Specifications, and NHAI DPR guidelines.
-5. **Deterministic Validation Engine**: Evaluates rules `R1`–`R7` with tolerance bounds (e.g., 0.5% chainage tolerance, INR 1 rounding tolerance on BOQ lines) and safe null-handling.
-6. **Review Observation Generator**: Converts raw findings into structured `OBS-001...` observations using deterministic templates (with optional, number-preserving `LLM_POLISH` mode that automatically falls back to templates on failure or numeric drift).
-7. **API & Report Export**: Exposes `/analyze`, `/analyze-sample/{variant}`, `/report/{id}.csv`, and `/report/{id}.docx` with strict 25 MB / PDF-only validation and zero document-content logging.
-8. **Reviewer Dashboard**: Next.js web workbench for drag-and-drop PDF upload, severity filtering, side-by-side evidence inspection, officer sign-off, and CSV/DOCX export.
+## 3. Pipeline Architecture
+1. **Ingestion (`ingest.py`)**: Reads PDF bytes via PyMuPDF and extracts tables via `pdfplumber`, tagging pages as `text`, `table`, `scanned`, or `drawing` with optional `pytesseract` OCR fallback.
+2. **Chapter Segmentation (`ingest.py`)**: Maps pages to chapters (`Chapter 1`-`Chapter 7`) by heading detection.
+3. **Structured Extraction (`extract.py`)**: Extracts project length, all cross-chapter design traffic values, subgrade CBR, geometric speed and lane width, chainage sections, culvert counts, BOQ line items, and land acquisition costs.
+4. **Standards Checklist (`required_chapters.yaml`)**: Externalizes required DPR chapters and links rules to IRC:37, IRC:SP:84, IRC:SP:13, MoRTH Specifications, and NHAI guidelines.
+5. **Validation Engine (`rules/checks.py`)**: Evaluates `R1`-`R8` with practical engineering tolerances (0.5% on chainage sum, INR 1 on BOQ rounding) and safe skipping when fields are absent.
+6. **Observation Generator (`observations.py`)**: Formats `OBS-001...` items using deterministic templates, with an optional `LLM_POLISH` flag that falls back to templates if the API fails or alters any number.
+7. **API & Exports (`main.py`)**: Serves `/analyze`, `/analyze-sample/{variant}`, `/report/{id}.csv`, and `/report/{id}.docx` with a 25 MB PDF-only upload cap and no document logging.
+8. **Reviewer Dashboard (`frontend/`)**: Next.js interface for PDF upload, severity/status filtering, evidence inspection, officer review decisions, and CSV/DOCX downloads.
 
-## 4. Differentiation from General-Purpose AI Tools
-- **Zero-hallucination numerical checks**: Arithmetic (`Qty x Rate == Amount`, `BOQ Total == sum(lines)`) and cross-chapter checks are executed in deterministic Python code, not delegated to probabilistic LLM math.
-- **Full traceability**: Every observation cites exact source page numbers, chapters, verbatim snippets, and applicable IRC/MoRTH clauses.
-- **On-premise & air-gapped ready**: Runs completely offline with `LLM_POLISH=false` and zero external API calls, suitable for sensitive NHAI DPR submissions.
+## 4. Key Advantages Over Generic AI Tools
+- **Reliable arithmetic**: BOQ multiplications (`Qty x Rate == Amount`), BOQ totals, and chainage sums run in deterministic Python code instead of LLM token prediction.
+- **Full traceability**: Every finding links to the exact DPR page, chapter, verbatim snippet, and technical standard.
+- **Offline deployment**: Works with `LLM_POLISH=false` and zero external API calls, suitable for internal NIC/NHAI environments.
 
 ## 5. Technology Stack
-- **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic, PyMuPDF (`pymupdf`), `pdfplumber`, `PyYAML`, `python-docx`, `reportlab`, `pytest`, `ruff`.
+- **Backend**: Python 3.12, FastAPI, Uvicorn, Pydantic, PyMuPDF, `pdfplumber`, `PyYAML`, `python-docx`, `reportlab`, `pytest`, `ruff`.
 - **Frontend**: Next.js 15 (App Router), TypeScript, React 19, Tailwind CSS v4.
-- **Deployment**: Render (backend), Vercel (frontend), or Docker / on-premise NIC/NHAI server.
+- **Hosting**: Render (backend) and Vercel (frontend), or Docker / on-premise servers.

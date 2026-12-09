@@ -1,5 +1,5 @@
 {
-  "report_id": "ea923e20deb6",
+  "report_id": "3649e04394a1",
   "filename": "dpr_with_errors.pdf",
   "record": {
     "project_length_km": {
@@ -617,6 +617,6 @@
       "text": 16
     },
     "skipped_rules": [],
-    "processing_ms": 1882
+    "processing_ms": 1477
   }
 }
