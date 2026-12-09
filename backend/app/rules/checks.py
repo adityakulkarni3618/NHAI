@@ -357,3 +357,88 @@ class RequiredChaptersRule(Rule):
                 ],
             )
         ], None
+
+
+@register_rule
+class TechnicalStandardsRule(Rule):
+    id = "R8"
+    title = "IRC Geometric & Subgrade Threshold Check"
+    severity = "Minor"
+    code_reference = "IRC:SP:84 Cl. 2.2, 2.5 / IRC:37-2018"
+
+    def check(self, record: ProjectRecord) -> tuple[list[Finding], str | None]:
+        speed = _as_float(record.design_speed_kmph.value)
+        lane_width = _as_float(record.lane_width_m.value)
+        cbr = _as_float(record.subgrade_cbr.value)
+
+        if speed is None and lane_width is None and cbr is None:
+            return [], "not enough data: geometric and subgrade parameters missing"
+
+        findings: list[Finding] = []
+        if speed is not None and speed < 100.0:
+            findings.append(
+                Finding(
+                    rule_id=self.id,
+                    title=self.title,
+                    severity=self.severity,
+                    code_reference="IRC:SP:84 Cl. 2.2 (Ruling Design Speed)",
+                    chapter=record.design_speed_kmph.chapter or "Chapter 3: Geometric Design",
+                    message=(
+                        f"Design speed {speed:.0f} km/h (p.{record.design_speed_kmph.page}) is "
+                        "below the 100 km/h ruling speed for 4-lane National Highways in plain terrain."
+                    ),
+                    evidence=[
+                        EvidenceItem(
+                            page=record.design_speed_kmph.page,
+                            chapter=record.design_speed_kmph.chapter,
+                            snippet=record.design_speed_kmph.source_text_snippet,
+                        )
+                    ],
+                )
+            )
+
+        if lane_width is not None and lane_width < 3.5:
+            findings.append(
+                Finding(
+                    rule_id=self.id,
+                    title=self.title,
+                    severity=self.severity,
+                    code_reference="IRC:SP:84 Cl. 2.5 (Lane Width)",
+                    chapter=record.lane_width_m.chapter or "Chapter 3: Geometric Design",
+                    message=(
+                        f"Lane width {lane_width:.2f} m (p.{record.lane_width_m.page}) is "
+                        "below the standard 3.50 m requirement."
+                    ),
+                    evidence=[
+                        EvidenceItem(
+                            page=record.lane_width_m.page,
+                            chapter=record.lane_width_m.chapter,
+                            snippet=record.lane_width_m.source_text_snippet,
+                        )
+                    ],
+                )
+            )
+
+        if cbr is not None and cbr < 5.0:
+            findings.append(
+                Finding(
+                    rule_id=self.id,
+                    title=self.title,
+                    severity=self.severity,
+                    code_reference="IRC:37-2018 (Effective Subgrade CBR)",
+                    chapter=record.subgrade_cbr.chapter or "Chapter 4: Pavement Design",
+                    message=(
+                        f"Design subgrade CBR {cbr:.1f}% (p.{record.subgrade_cbr.page}) is below 5%; "
+                        "verify subgrade stabilization or capping layer design."
+                    ),
+                    evidence=[
+                        EvidenceItem(
+                            page=record.subgrade_cbr.page,
+                            chapter=record.subgrade_cbr.chapter,
+                            snippet=record.subgrade_cbr.source_text_snippet,
+                        )
+                    ],
+                )
+            )
+
+        return findings, None

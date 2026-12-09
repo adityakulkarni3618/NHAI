@@ -43,6 +43,10 @@ SUGGESTED_ACTIONS: dict[str, str] = {
         "Submit the missing DPR chapter(s) or confirm applicability in the DPR compliance "
         "checklist prior to appraisal committee review."
     ),
+    "R8": (
+        "Verify geometric design exceptions or low-CBR subgrade stabilization measures against "
+        "IRC:SP:84 and IRC:37-2018 and record justification in the design report."
+    ),
 }
 
 
