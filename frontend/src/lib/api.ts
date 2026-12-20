@@ -1,4 +1,4 @@
-import type { AnalyzeResponse } from "./types";
+import type { AnalyzeResponse, Observation } from "./types";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -36,6 +36,22 @@ export async function analyzePdf(file: File): Promise<AnalyzeResponse> {
   return (await res.json()) as AnalyzeResponse;
 }
 
+export async function analyzePackage(files: File[]): Promise<AnalyzeResponse> {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/analyze-package`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res));
+  }
+  return (await res.json()) as AnalyzeResponse;
+}
+
 export async function analyzeSample(
   variant: "clean" | "errors"
 ): Promise<AnalyzeResponse> {
@@ -48,10 +64,29 @@ export async function analyzeSample(
   return (await res.json()) as AnalyzeResponse;
 }
 
+export async function exportReviewedDocx(
+  filename: string,
+  observations: Observation[]
+): Promise<Blob> {
+  const res = await fetch(`${API_BASE_URL}/export/docx`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename, observations }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res));
+  }
+  return await res.blob();
+}
+
 export function csvDownloadUrl(reportId: string): string {
   return `${API_BASE_URL}/report/${reportId}.csv`;
 }
 
 export function docxDownloadUrl(reportId: string): string {
   return `${API_BASE_URL}/report/${reportId}.docx`;
+}
+
+export function pagePreviewUrl(reportId: string, pageNo: number): string {
+  return `${API_BASE_URL}/report/${reportId}/page/${pageNo}.png`;
 }

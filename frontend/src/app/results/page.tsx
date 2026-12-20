@@ -7,7 +7,8 @@ import {
   RESULT_STORAGE_KEY,
   analyzeSample,
   csvDownloadUrl,
-  docxDownloadUrl,
+  exportReviewedDocx,
+  pagePreviewUrl,
 } from "@/lib/api";
 import type {
   AnalyzeResponse,
@@ -32,9 +33,16 @@ const STATUS_BADGE: Record<ReviewStatus, string> = {
   rejected: "bg-rose-100 text-rose-800",
 };
 
+type ActiveTab = "observations" | "audit" | "extracted";
+
 function formatExtracted(ev: ExtractedValue | undefined): string {
   if (!ev || ev.value === null || ev.value === undefined) return "Not found";
   return `${ev.value}${ev.unit ? ` ${ev.unit}` : ""}`;
+}
+
+function asNum(ev: ExtractedValue | undefined): number | null {
+  if (!ev || typeof ev.value !== "number") return null;
+  return ev.value;
 }
 
 function csvCell(val: string): string {
@@ -45,14 +53,17 @@ function csvCell(val: string): string {
 export default function ResultsPage() {
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [observations, setObservations] = useState<Observation[]>([]);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("observations");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [previewPage, setPreviewPage] = useState<number | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [severityFilter, setSeverityFilter] = useState<Severity | "ALL">("ALL");
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [editingText, setEditingText] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
-  const [showExtracted, setShowExtracted] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,11 +75,21 @@ export default function ResultsPage() {
       setObservations(parsed.observations);
       if (parsed.observations.length > 0) {
         setSelectedId(parsed.observations[0].obs_id);
+        setPreviewPage(parsed.observations[0].page ?? null);
       }
     } catch {
       sessionStorage.removeItem(RESULT_STORAGE_KEY);
     }
   }, []);
+
+  function persistObservations(updated: Observation[]) {
+    setObservations(updated);
+    if (result) {
+      const next = { ...result, observations: updated };
+      setResult(next);
+      sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(next));
+    }
+  }
 
   const filteredObservations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -107,20 +128,28 @@ export default function ResultsPage() {
   useEffect(() => {
     setIsEditing(false);
     setEditingText(selectedObs?.finding || "");
-  }, [selectedObs?.obs_id, selectedObs?.finding]);
+    setPreviewError(false);
+    if (selectedObs) {
+      const firstPage =
+        selectedObs.evidence.find((e) => e.page !== null)?.page ??
+        selectedObs.page ??
+        null;
+      setPreviewPage(firstPage);
+    }
+  }, [selectedObs?.obs_id, selectedObs]);
 
   function updateObservationStatus(obsId: string, status: ReviewStatus) {
-    setObservations((prev) =>
-      prev.map((o) => (o.obs_id === obsId ? { ...o, status } : o))
+    const updated = observations.map((o) =>
+      o.obs_id === obsId ? { ...o, status } : o
     );
+    persistObservations(updated);
   }
 
   function saveEditedFinding(obsId: string) {
-    setObservations((prev) =>
-      prev.map((o) =>
-        o.obs_id === obsId ? { ...o, finding: editingText } : o
-      )
+    const updated = observations.map((o) =>
+      o.obs_id === obsId ? { ...o, finding: editingText } : o
     );
+    persistObservations(updated);
     setIsEditing(false);
   }
 
@@ -159,6 +188,27 @@ export default function ResultsPage() {
     link.download = `dprguard_reviewed_${result.report_id}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function handleExportReviewedDocx() {
+    if (!result) return;
+    setExportingDocx(true);
+    setError(null);
+    try {
+      const blob = await exportReviewedDocx(result.filename, observations);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `dprguard_reviewed_${result.report_id}.docx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to export reviewed DOCX."
+      );
+    } finally {
+      setExportingDocx(false);
+    }
   }
 
   async function handleLoadSample() {
@@ -218,6 +268,33 @@ export default function ResultsPage() {
 
   const severityCounts = result.stats.severity_counts;
   const rec = result.record;
+  const boqComputedSum = rec.boq_lines.reduce(
+    (acc, line) => acc + (asNum(line.amount) ?? 0),
+    0
+  );
+  const boqTotalVal = asNum(rec.boq_total);
+  const boqTotalMismatch =
+    boqTotalVal !== null && Math.abs(boqTotalVal - boqComputedSum) > 1;
+
+  const chainageSum = rec.chainage_sections.reduce(
+    (acc, sec) => acc + (asNum(sec.length_km) ?? 0),
+    0
+  );
+  const declaredLen = asNum(rec.project_length_km);
+  const chainageMismatch =
+    declaredLen !== null &&
+    declaredLen > 0 &&
+    Math.abs(declaredLen - chainageSum) / declaredLen > 0.005;
+
+  const citedPages = selectedObs
+    ? Array.from(
+        new Set(
+          selectedObs.evidence
+            .map((e) => e.page)
+            .filter((p): p is number => p !== null)
+        )
+      )
+    : [];
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-6 py-8">
@@ -242,13 +319,6 @@ export default function ResultsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowExtracted((v) => !v)}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {showExtracted ? "Hide Extracted Fields" : "View Extracted Fields"}
-          </button>
-          <button
-            type="button"
             onClick={exportReviewedCsv}
             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
           >
@@ -260,14 +330,22 @@ export default function ResultsPage() {
           >
             Download Raw CSV
           </a>
-          <a
-            href={docxDownloadUrl(result.report_id)}
-            className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+          <button
+            type="button"
+            disabled={exportingDocx}
+            onClick={handleExportReviewedDocx}
+            className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            Download DOCX Report
-          </a>
+            {exportingDocx ? "Exporting DOCX..." : "Download Reviewed DOCX"}
+          </button>
         </div>
       </header>
+
+      {error && (
+        <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
         <span>
@@ -275,80 +353,10 @@ export default function ResultsPage() {
           pages and IRC/MoRTH clauses before finalizing appraisal notes.
         </span>
         <span className="font-medium">
-          Review status: {reviewCounts.accepted} accepted,{" "}
+          Review progress: {reviewCounts.accepted} accepted,{" "}
           {reviewCounts.rejected} rejected, {reviewCounts.pending} pending
         </span>
       </div>
-
-      {showExtracted && (
-        <section className="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Extracted Project Parameters
-          </h2>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Project Length</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {formatExtracted(rec.project_length_km)}
-                {rec.project_length_km.page
-                  ? ` (p.${rec.project_length_km.page})`
-                  : ""}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Design Traffic Occurrences</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {rec.design_traffic_msa.length > 0
-                  ? rec.design_traffic_msa
-                      .map((t) => `${t.value} msa (p.${t.page})`)
-                      .join(", ")
-                  : "Not found"}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Subgrade CBR / Speed</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {formatExtracted(rec.subgrade_cbr)} |{" "}
-                {formatExtracted(rec.design_speed_kmph)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Culverts (Report vs BOQ)</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {formatExtracted(rec.culvert_count_report)} vs{" "}
-                {formatExtracted(rec.culvert_count_boq)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">BOQ Total</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {rec.boq_total.value !== null
-                  ? `${Number(rec.boq_total.value).toLocaleString()} INR`
-                  : "Not found"}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">LA Cost (Summary vs Ch. 7)</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {formatExtracted(rec.land_cost_in_summary)} vs{" "}
-                {formatExtracted(rec.land_cost_in_chapter7)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Lane Width</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {formatExtracted(rec.lane_width_m)}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="text-slate-500">Chapters Detected</div>
-              <div className="mt-1 font-semibold text-slate-900">
-                {result.stats.chapters_detected}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Summary Cards */}
       <section className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -375,287 +383,686 @@ export default function ResultsPage() {
         ))}
       </section>
 
-      {/* Filters */}
-      <section className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search rule, chapter, code reference, or text..."
-          className="min-w-[240px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-600"
-        />
-
-        <select
-          value={severityFilter}
-          onChange={(e) =>
-            setSeverityFilter(e.target.value as Severity | "ALL")
-          }
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+      {/* Workspace Tabs */}
+      <nav className="mt-6 flex flex-wrap gap-2 border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => setActiveTab("observations")}
+          className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            activeTab === "observations"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-slate-600 hover:text-slate-900"
+          }`}
         >
-          <option value="ALL">All Severities</option>
-          {SEVERITIES.map((sev) => (
-            <option key={sev} value={sev}>
-              {sev}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as ReviewStatus | "ALL")
-          }
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          Observations &amp; Page Preview ({observations.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("audit")}
+          className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            activeTab === "audit"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-slate-600 hover:text-slate-900"
+          }`}
         >
-          <option value="ALL">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="accepted">Accepted</option>
-          <option value="rejected">Rejected</option>
-        </select>
-      </section>
+          BOQ &amp; Chainage Audit ({rec.boq_lines.length} lines)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("extracted")}
+          className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+            activeTab === "extracted"
+              ? "border-blue-700 text-blue-700"
+              : "border-transparent text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Extracted Fields &amp; Coverage
+        </button>
+      </nav>
 
-      {/* Master-Detail Observation Workspace */}
-      {observations.length === 0 ? (
-        <section className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-8 text-center">
-          <h2 className="text-lg font-semibold text-emerald-900">
-            Zero Discrepancies Detected
-          </h2>
-          <p className="mt-1 text-sm text-emerald-800">
-            All evaluated consistency, arithmetic, and completeness rules passed
-            on {result.filename}.
-          </p>
-        </section>
-      ) : (
-        <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-7">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">ID</th>
-                  <th className="px-4 py-3">Severity</th>
-                  <th className="px-4 py-3">Chapter / Page</th>
-                  <th className="px-4 py-3">Summary</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredObservations.map((obs) => {
-                  const active = selectedObs?.obs_id === obs.obs_id;
-                  return (
-                    <tr
-                      key={obs.obs_id}
-                      onClick={() => setSelectedId(obs.obs_id)}
-                      className={`cursor-pointer transition ${
-                        active ? "bg-blue-50/70" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-900">
-                        {obs.obs_id}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span
-                          className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                            SEVERITY_BADGE[obs.severity]
-                          }`}
-                        >
-                          {obs.severity}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
-                        <div className="line-clamp-1 font-medium text-slate-800">
-                          {obs.chapter}
-                        </div>
-                        <div>Page {obs.page ?? "N/A"}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-700">
-                        <p className="line-clamp-2">{obs.finding}</p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                            STATUS_BADGE[obs.status]
-                          }`}
-                        >
-                          {obs.status}
-                        </span>
-                      </td>
+      {activeTab === "observations" && (
+        <>
+          <section className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search rule, chapter, code reference, or text..."
+              className="min-w-[240px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-blue-600"
+            />
+
+            <select
+              value={severityFilter}
+              onChange={(e) =>
+                setSeverityFilter(e.target.value as Severity | "ALL")
+              }
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            >
+              <option value="ALL">All Severities</option>
+              {SEVERITIES.map((sev) => (
+                <option key={sev} value={sev}>
+                  {sev}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as ReviewStatus | "ALL")
+              }
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </section>
+
+          {observations.length === 0 ? (
+            <section className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+              <h2 className="text-lg font-semibold text-emerald-900">
+                Zero Discrepancies Detected
+              </h2>
+              <p className="mt-1 text-sm text-emerald-800">
+                All evaluated consistency, arithmetic, and completeness rules
+                passed on {result.filename}.
+              </p>
+            </section>
+          ) : (
+            <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-6">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3.5 py-3">ID</th>
+                      <th className="px-3.5 py-3">Severity</th>
+                      <th className="px-3.5 py-3">Chapter / Page</th>
+                      <th className="px-3.5 py-3">Summary</th>
+                      <th className="px-3.5 py-3">Status</th>
                     </tr>
-                  );
-                })}
-                {filteredObservations.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-8 text-center text-sm text-slate-500"
-                    >
-                      No observations match the current filter.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
-            {selectedObs ? (
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
-                  <div>
-                    <span className="font-mono text-xs font-semibold text-slate-500">
-                      {selectedObs.obs_id} | {selectedObs.rule_id}
-                    </span>
-                    <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
-                      {selectedObs.chapter}
-                    </h2>
-                  </div>
-                  <span
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      SEVERITY_BADGE[selectedObs.severity]
-                    }`}
-                  >
-                    {selectedObs.severity}
-                  </span>
-                </div>
-
-                <div className="mt-4 space-y-4 text-sm">
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Applicable Reference
-                    </div>
-                    <p className="mt-1 font-medium text-slate-800">
-                      {selectedObs.code_reference}
-                    </p>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Observation Finding
-                      </span>
-                      {!isEditing && (
-                        <button
-                          type="button"
-                          onClick={() => setIsEditing(true)}
-                          className="text-xs font-medium text-blue-700 hover:underline"
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredObservations.map((obs) => {
+                      const active = selectedObs?.obs_id === obs.obs_id;
+                      return (
+                        <tr
+                          key={obs.obs_id}
+                          onClick={() => setSelectedId(obs.obs_id)}
+                          className={`cursor-pointer transition ${
+                            active ? "bg-blue-50/70" : "hover:bg-slate-50"
+                          }`}
                         >
-                          Edit text
-                        </button>
-                      )}
+                          <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-slate-900">
+                            {obs.obs_id}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
+                            <span
+                              className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                SEVERITY_BADGE[obs.severity]
+                              }`}
+                            >
+                              {obs.severity}
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3 text-xs text-slate-600">
+                            <div className="line-clamp-1 font-medium text-slate-800">
+                              {obs.chapter}
+                            </div>
+                            <div>Page {obs.page ?? "N/A"}</div>
+                          </td>
+                          <td className="px-3.5 py-3 text-xs text-slate-700">
+                            <p className="line-clamp-2">{obs.finding}</p>
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                                STATUS_BADGE[obs.status]
+                              }`}
+                            >
+                              {obs.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredObservations.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="px-4 py-8 text-center text-sm text-slate-500"
+                        >
+                          No observations match the current filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-6">
+                {selectedObs ? (
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+                      <div>
+                        <span className="font-mono text-xs font-semibold text-slate-500">
+                          {selectedObs.obs_id} | {selectedObs.rule_id}
+                        </span>
+                        <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
+                          {selectedObs.chapter}
+                        </h2>
+                      </div>
+                      <span
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                          SEVERITY_BADGE[selectedObs.severity]
+                        }`}
+                      >
+                        {selectedObs.severity}
+                      </span>
                     </div>
 
-                    {isEditing ? (
-                      <div className="mt-2 space-y-2">
-                        <textarea
-                          rows={4}
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 p-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-                        />
-                        <div className="flex gap-2">
+                    <div className="mt-4 space-y-4 text-sm">
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Applicable Reference
+                        </div>
+                        <p className="mt-1 font-medium text-slate-800">
+                          {selectedObs.code_reference}
+                        </p>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Observation Finding
+                          </span>
+                          {!isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => setIsEditing(true)}
+                              className="text-xs font-medium text-blue-700 hover:underline"
+                            >
+                              Edit text
+                            </button>
+                          )}
+                        </div>
+
+                        {isEditing ? (
+                          <div className="mt-2 space-y-2">
+                            <textarea
+                              rows={4}
+                              value={editingText}
+                              onChange={(e) => setEditingText(e.target.value)}
+                              className="w-full rounded-lg border border-slate-300 p-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  saveEditedFinding(selectedObs.obs_id)
+                                }
+                                className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsEditing(false);
+                                  setEditingText(selectedObs.finding);
+                                }}
+                                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-1 leading-relaxed text-slate-800">
+                            {selectedObs.finding}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Suggested Compliance Action
+                        </div>
+                        <p className="mt-1 leading-relaxed text-slate-700">
+                          {selectedObs.suggested_action}
+                        </p>
+                      </div>
+
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Supporting Evidence ({selectedObs.evidence.length})
+                        </div>
+                        <ul className="mt-2 space-y-2">
+                          {selectedObs.evidence.map((ev, idx) => (
+                            <li
+                              key={`${selectedObs.obs_id}-ev-${idx}`}
+                              className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-800">
+                                <span>
+                                  {ev.doc_name ? `${ev.doc_name} | ` : ""}Page{" "}
+                                  {ev.page ?? "N/A"} |{" "}
+                                  {ev.chapter || "Unknown Chapter"}
+                                </span>
+                                {ev.page !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPreviewError(false);
+                                      setPreviewPage(ev.page);
+                                    }}
+                                    className="font-semibold text-blue-700 hover:underline"
+                                  >
+                                    Preview p.{ev.page}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="mt-1 font-mono text-slate-700">
+                                {ev.snippet}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* Visual Source Page Preview */}
+                      {previewPage !== null && (
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                            <span className="text-xs font-semibold text-slate-700">
+                              Source Page Preview: Page {previewPage}
+                            </span>
+                            {citedPages.length > 1 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {citedPages.map((pg) => (
+                                  <button
+                                    key={pg}
+                                    type="button"
+                                    onClick={() => {
+                                      setPreviewError(false);
+                                      setPreviewPage(pg);
+                                    }}
+                                    className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                      previewPage === pg
+                                        ? "bg-blue-700 text-white"
+                                        : "border border-slate-300 bg-white text-slate-700"
+                                    }`}
+                                  >
+                                    p.{pg}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          {previewError ? (
+                            <p className="py-4 text-center text-xs text-slate-500">
+                              Page preview unavailable (the server cache may have
+                              expired or restarted; re-run analysis to view page
+                              renders).
+                            </p>
+                          ) : (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={pagePreviewUrl(result.report_id, previewPage)}
+                              alt={`PDF page ${previewPage}`}
+                              onError={() => setPreviewError(true)}
+                              className="max-h-96 w-full rounded border border-slate-200 bg-white object-contain"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="border-t border-slate-200 pt-4">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Reviewer Decision (Saved in Session &amp; Exported to
+                          DOCX/CSV)
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() => saveEditedFinding(selectedObs.obs_id)}
-                            className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                            onClick={() =>
+                              updateObservationStatus(
+                                selectedObs.obs_id,
+                                "accepted"
+                              )
+                            }
+                            className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                              selectedObs.status === "accepted"
+                                ? "bg-emerald-700 text-white"
+                                : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                            }`}
                           >
-                            Save
+                            Accept
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setIsEditing(false);
-                              setEditingText(selectedObs.finding);
-                            }}
-                            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            onClick={() => setIsEditing(true)}
+                            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
-                            Cancel
+                            Edit Text
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateObservationStatus(
+                                selectedObs.obs_id,
+                                "rejected"
+                              )
+                            }
+                            className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                              selectedObs.status === "rejected"
+                                ? "bg-rose-700 text-white"
+                                : "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                            }`}
+                          >
+                            Reject
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <p className="mt-1 leading-relaxed text-slate-800">
-                        {selectedObs.finding}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Suggested Compliance Action
                     </div>
-                    <p className="mt-1 leading-relaxed text-slate-700">
-                      {selectedObs.suggested_action}
-                    </p>
                   </div>
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Select an observation from the table to inspect its
+                    evidence.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Supporting Evidence ({selectedObs.evidence.length})
-                    </div>
-                    <ul className="mt-2 space-y-2">
-                      {selectedObs.evidence.map((ev, idx) => (
-                        <li
-                          key={`${selectedObs.obs_id}-ev-${idx}`}
-                          className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+      {activeTab === "audit" && (
+        <section className="mt-6 space-y-6">
+          {/* BOQ Audit Table */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  BOQ Arithmetic &amp; Total Reconciliation
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Extracted {rec.boq_lines.length} BOQ line items. Rows with
+                  |Qty x Rate - Amount| &gt; 1 INR are highlighted.
+                </p>
+              </div>
+              <div
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  boqTotalMismatch
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                Stated BOQ Total:{" "}
+                {boqTotalVal !== null
+                  ? `${boqTotalVal.toLocaleString()} INR`
+                  : "N/A"}{" "}
+                | Line Sum: {boqComputedSum.toLocaleString()} INR
+              </div>
+            </div>
+
+            {rec.boq_lines.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No BOQ line items were extracted from this document.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2.5">Item</th>
+                      <th className="px-3 py-2.5 text-right">Qty</th>
+                      <th className="px-3 py-2.5">Unit</th>
+                      <th className="px-3 py-2.5 text-right">Rate (INR)</th>
+                      <th className="px-3 py-2.5 text-right">
+                        Expected (Qty x Rate)
+                      </th>
+                      <th className="px-3 py-2.5 text-right">
+                        Stated Amount (INR)
+                      </th>
+                      <th className="px-3 py-2.5">Page</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rec.boq_lines.map((line, idx) => {
+                      const q = asNum(line.qty) ?? 0;
+                      const r = asNum(line.rate) ?? 0;
+                      const a = asNum(line.amount) ?? 0;
+                      const expected = q * r;
+                      const mismatch = Math.abs(expected - a) > 1;
+                      return (
+                        <tr
+                          key={`boq-${idx}`}
+                          className={mismatch ? "bg-rose-50/80" : ""}
                         >
-                          <div className="font-semibold text-slate-800">
-                            Page {ev.page ?? "N/A"} |{" "}
-                            {ev.chapter || "Unknown Chapter"}
-                          </div>
-                          <div className="mt-1 font-mono text-slate-700">
-                            {ev.snippet}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                          <td className="px-3 py-2 font-medium text-slate-900">
+                            {String(line.item.value ?? "")}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {q.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2">
+                            {String(line.unit.value ?? "")}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {r.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {expected.toLocaleString()}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-mono font-semibold ${
+                              mismatch ? "text-rose-700" : "text-slate-900"
+                            }`}
+                          >
+                            {a.toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2 text-slate-500">
+                            p.{line.item.page ?? "?"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
-                  <div className="border-t border-slate-200 pt-4">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Reviewer Decision (Client State)
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateObservationStatus(selectedObs.obs_id, "accepted")
-                        }
-                        className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                          selectedObs.status === "accepted"
-                            ? "bg-emerald-700 text-white"
-                            : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                        }`}
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsEditing(true)}
-                        className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Edit Text
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateObservationStatus(selectedObs.obs_id, "rejected")
-                        }
-                        className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                          selectedObs.status === "rejected"
-                            ? "bg-rose-700 text-white"
-                            : "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
-                        }`}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
+          {/* Chainage Schedule Table */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Chainage Schedule Continuity
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Compares Chapter 1 declared project length against the sum of
+                  extracted alignment sections (0.5% tolerance).
+                </p>
+              </div>
+              <div
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  chainageMismatch
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                Declared Length:{" "}
+                {declaredLen !== null ? `${declaredLen.toFixed(2)} km` : "N/A"}{" "}
+                | Section Sum: {chainageSum.toFixed(2)} km
+              </div>
+            </div>
+
+            {rec.chainage_sections.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No chainage schedule sections were extracted.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2.5">Section ID</th>
+                      <th className="px-3 py-2.5 text-right">From (km)</th>
+                      <th className="px-3 py-2.5 text-right">To (km)</th>
+                      <th className="px-3 py-2.5 text-right">Length (km)</th>
+                      <th className="px-3 py-2.5">Page</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rec.chainage_sections.map((sec, idx) => (
+                      <tr key={`sec-${idx}`}>
+                        <td className="px-3 py-2 font-medium text-slate-900">
+                          {String(sec.section_id.value ?? "")}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono">
+                          {formatExtracted(sec.from_km)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono">
+                          {formatExtracted(sec.to_km)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold">
+                          {formatExtracted(sec.length_km)}
+                        </td>
+                        <td className="px-3 py-2 text-slate-500">
+                          p.{sec.length_km.page ?? "?"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeTab === "extracted" && (
+        <section className="mt-6 space-y-6">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-slate-900">
+              Extracted Project Parameters
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Project Length</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {formatExtracted(rec.project_length_km)}
+                  {rec.project_length_km.page
+                    ? ` (p.${rec.project_length_km.page})`
+                    : ""}
                 </div>
               </div>
-            ) : (
-              <p className="text-sm text-slate-500">
-                Select an observation from the table to inspect its evidence.
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Design Traffic Occurrences</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {rec.design_traffic_msa.length > 0
+                    ? rec.design_traffic_msa
+                        .map(
+                          (t) =>
+                            `${t.value} msa (${t.doc_name ? `${t.doc_name} ` : ""}p.${t.page})`
+                        )
+                        .join(", ")
+                    : "Not found"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Subgrade CBR / Design Speed</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {formatExtracted(rec.subgrade_cbr)} |{" "}
+                  {formatExtracted(rec.design_speed_kmph)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Culverts (Report vs BOQ)</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {formatExtracted(rec.culvert_count_report)} vs{" "}
+                  {formatExtracted(rec.culvert_count_boq)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">BOQ Total</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {rec.boq_total.value !== null
+                    ? `${Number(rec.boq_total.value).toLocaleString()} INR`
+                    : "Not found"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">LA Cost (Summary vs Ch. 7)</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {formatExtracted(rec.land_cost_in_summary)} vs{" "}
+                  {formatExtracted(rec.land_cost_in_chapter7)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Lane Width</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {formatExtracted(rec.lane_width_m)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                <div className="text-slate-500">Page Types Classified</div>
+                <div className="mt-1 font-semibold text-slate-900">
+                  {Object.entries(result.stats.page_types)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join(", ") || "N/A"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-slate-900">
+              Skipped Rules &amp; Chapters Detected
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Rules without sufficient extracted fields are skipped cleanly
+              instead of guessing values.
+            </p>
+            {result.stats.skipped_rules.length === 0 ? (
+              <p className="mt-3 text-xs font-medium text-emerald-700">
+                All 8 validation rules (R1-R8) had enough extracted data to run.
               </p>
+            ) : (
+              <ul className="mt-3 space-y-1.5 text-xs">
+                {result.stats.skipped_rules.map((s) => (
+                  <li
+                    key={s.rule_id}
+                    className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700"
+                  >
+                    <span className="font-mono font-semibold text-slate-900">
+                      {s.rule_id}
+                    </span>
+                    : {s.note}
+                  </li>
+                ))}
+              </ul>
             )}
+
+            <div className="mt-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Detected Chapters ({rec.chapters_present.length})
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {rec.chapters_present.map((ch) => (
+                  <span
+                    key={ch}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700"
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       )}

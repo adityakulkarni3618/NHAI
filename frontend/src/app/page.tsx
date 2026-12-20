@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   API_BASE_URL,
   RESULT_STORAGE_KEY,
+  analyzePackage,
   analyzePdf,
   analyzeSample,
   checkHealth,
@@ -13,6 +14,7 @@ import {
 import type { AnalyzeResponse } from "@/lib/types";
 
 const MAX_MB = 25;
+const MAX_BYTES = MAX_MB * 1024 * 1024;
 
 const CHECK_LIST = [
   { id: "R1", label: "Traffic Consistency (Ch. 2 vs Ch. 4)" },
@@ -25,43 +27,90 @@ const CHECK_LIST = [
   { id: "R8", label: "IRC:SP:84 & IRC:37 Thresholds" },
 ];
 
+type HealthStatus = "loading" | "waking" | "ok" | "error";
+
 export default function UploadPage() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const [health, setHealth] = useState<"loading" | "ok" | "error">("loading");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [health, setHealth] = useState<HealthStatus>("loading");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusNote, setStatusNote] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    checkHealth()
-      .then(() => {
-        if (!cancelled) setHealth("ok");
-      })
-      .catch(() => {
-        if (!cancelled) setHealth("error");
-      });
-    return () => {
-      cancelled = true;
-    };
+  const pingBackend = useCallback(async (attempt: number) => {
+    try {
+      await checkHealth();
+      setHealth("ok");
+      return true;
+    } catch {
+      if (attempt < 4) {
+        setHealth("waking");
+      } else {
+        setHealth("error");
+      }
+      return false;
+    }
   }, []);
 
-  function validateAndSelect(file: File | null) {
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function runLoop(attempt: number) {
+      if (cancelled) return;
+      const ok = await pingBackend(attempt);
+      if (!ok && !cancelled && attempt < 4) {
+        timer = setTimeout(() => {
+          void runLoop(attempt + 1);
+        }, 4000);
+      }
+    }
+
+    void runLoop(1);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [pingBackend]);
+
+  function handleRetryConnection() {
+    setHealth("waking");
+    void pingBackend(1);
+  }
+
+  function validateAndAddFiles(fileList: FileList | null) {
     setError(null);
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setError("Only PDF files are accepted.");
+    if (!fileList || fileList.length === 0) return;
+
+    const incoming = Array.from(fileList);
+    for (const f of incoming) {
+      if (!f.name.toLowerCase().endsWith(".pdf")) {
+        setError(`"${f.name}" is not a PDF. Only PDF files are accepted.`);
+        return;
+      }
+    }
+
+    const merged = [...selectedFiles];
+    for (const f of incoming) {
+      if (!merged.some((m) => m.name === f.name && m.size === f.size)) {
+        merged.push(f);
+      }
+    }
+
+    const totalSize = merged.reduce((acc, f) => acc + f.size, 0);
+    if (totalSize > MAX_BYTES) {
+      setError(`Combined upload exceeds the ${MAX_MB} MB limit.`);
       return;
     }
-    if (file.size > MAX_MB * 1024 * 1024) {
-      setError(`File exceeds the ${MAX_MB} MB limit.`);
-      return;
-    }
-    setSelectedFile(file);
+    setSelectedFiles(merged);
+  }
+
+  function removeFile(index: number) {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setError(null);
   }
 
   function storeAndNavigate(data: AnalyzeResponse) {
@@ -70,12 +119,19 @@ export default function UploadPage() {
   }
 
   async function handleAnalyzeUpload() {
-    if (!selectedFile) return;
+    if (selectedFiles.length === 0) return;
     setSubmitting(true);
     setError(null);
-    setStatusNote("Reading PDF pages, extracting tables, and checking rules...");
+    setStatusNote(
+      selectedFiles.length === 1
+        ? "Reading PDF pages, extracting tables, and checking rules..."
+        : `Analyzing ${selectedFiles.length} DPR PDF volumes together...`
+    );
     try {
-      const data = await analyzePdf(selectedFile);
+      const data =
+        selectedFiles.length === 1
+          ? await analyzePdf(selectedFiles[0])
+          : await analyzePackage(selectedFiles);
       storeAndNavigate(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to analyze PDF.");
@@ -106,6 +162,11 @@ export default function UploadPage() {
     }
   }
 
+  const totalSizeMb = (
+    selectedFiles.reduce((acc, f) => acc + f.size, 0) /
+    (1024 * 1024)
+  ).toFixed(2);
+
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-6 py-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
@@ -127,29 +188,46 @@ export default function UploadPage() {
             className={`h-2 w-2 rounded-full ${
               health === "ok"
                 ? "bg-emerald-500"
-                : health === "loading"
+                : health === "loading" || health === "waking"
                   ? "bg-amber-400"
                   : "bg-rose-500"
             }`}
           />
           <span className="text-slate-700">
-            API:{" "}
             {health === "ok"
-              ? "Connected"
+              ? "API: Connected"
               : health === "loading"
-                ? "Checking..."
-                : `Offline (${API_BASE_URL})`}
+                ? "API: Checking..."
+                : health === "waking"
+                  ? "API: Waking server..."
+                  : `API: Offline (${API_BASE_URL})`}
           </span>
+          {(health === "waking" || health === "error") && (
+            <button
+              type="button"
+              onClick={handleRetryConnection}
+              className="ml-1 font-semibold text-blue-700 hover:underline"
+            >
+              Retry
+            </button>
+          )}
         </div>
       </header>
 
+      {health === "waking" && (
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+          Backend server is waking up (Render free tier can take 30-50 seconds
+          after inactivity). Retrying connection automatically...
+        </div>
+      )}
+
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
         <h2 className="text-lg font-semibold text-slate-900">
-          Upload DPR Document (PDF)
+          Upload DPR Document or Multi-Volume Package (PDF)
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Upload a highway DPR PDF (max {MAX_MB} MB) to extract project
-          parameters, verify BOQ line totals, and run cross-chapter consistency
+          Upload one DPR PDF or multiple volumes (Main Report, BOQ, Structures)
+          up to {MAX_MB} MB total to extract parameters and run cross-chapter
           checks.
         </p>
 
@@ -162,8 +240,7 @@ export default function UploadPage() {
           onDrop={(e) => {
             e.preventDefault();
             setDragActive(false);
-            const dropped = e.dataTransfer.files?.[0] || null;
-            validateAndSelect(dropped);
+            validateAndAddFiles(e.dataTransfer.files);
           }}
           onClick={() => inputRef.current?.click()}
           role="button"
@@ -173,7 +250,7 @@ export default function UploadPage() {
               inputRef.current?.click();
             }
           }}
-          className={`mt-5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${
+          className={`mt-5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
             dragActive
               ? "border-blue-600 bg-blue-50"
               : "border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-slate-100/70"
@@ -182,19 +259,48 @@ export default function UploadPage() {
           <input
             ref={inputRef}
             type="file"
+            multiple
             accept=".pdf,application/pdf"
             className="hidden"
-            onChange={(e) => validateAndSelect(e.target.files?.[0] || null)}
+            onChange={(e) => {
+              validateAndAddFiles(e.target.files);
+              e.target.value = "";
+            }}
           />
           <p className="text-sm font-medium text-slate-800">
-            {selectedFile
-              ? `${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)`
-              : "Drop a DPR PDF here, or click to browse"}
+            {selectedFiles.length > 0
+              ? `${selectedFiles.length} PDF file(s) selected (${totalSizeMb} MB total) - click or drop to add more`
+              : "Drop one or more DPR PDFs here, or click to browse"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            PDF only | Max {MAX_MB} MB | Processed in memory without logging
+            PDF only | Max {MAX_MB} MB total | Processed in memory without logging
           </p>
         </div>
+
+        {selectedFiles.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {selectedFiles.map((file, idx) => (
+              <li
+                key={`${file.name}-${file.size}`}
+                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
+              >
+                <span className="font-medium text-slate-800">
+                  {file.name}{" "}
+                  <span className="font-normal text-slate-500">
+                    ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeFile(idx)}
+                  className="font-semibold text-slate-500 hover:text-rose-700"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {error && (
           <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -211,11 +317,15 @@ export default function UploadPage() {
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={!selectedFile || submitting}
+            disabled={selectedFiles.length === 0 || submitting}
             onClick={handleAnalyzeUpload}
             className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {submitting ? "Analyzing..." : "Analyze Uploaded PDF"}
+            {submitting
+              ? "Analyzing..."
+              : selectedFiles.length > 1
+                ? `Analyze ${selectedFiles.length} PDFs`
+                : "Analyze Uploaded PDF"}
           </button>
 
           <button
