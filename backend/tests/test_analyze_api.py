@@ -96,3 +96,68 @@ def test_analyze_sample_endpoints_and_missing_report_404() -> None:
 
     missing_docx = client.get("/report/missing123.docx")
     assert missing_docx.status_code == 404
+
+
+def test_page_preview_png_and_reviewed_docx_export() -> None:
+    err_resp = client.post("/analyze-sample/errors")
+    assert err_resp.status_code == 200
+    body = err_resp.json()
+    report_id = body["report_id"]
+
+    png_resp = client.get(f"/report/{report_id}/page/17.png")
+    assert png_resp.status_code == 200
+    assert png_resp.headers["content-type"] == "image/png"
+    assert png_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    oob_resp = client.get(f"/report/{report_id}/page/999.png")
+    assert oob_resp.status_code == 404
+
+    edited_obs = body["observations"]
+    edited_obs[0]["status"] = "accepted"
+    edited_obs[0]["finding"] = "OFFICER VERIFIED: Traffic mismatch confirmed."
+
+    docx_resp = client.post(
+        "/export/docx",
+        json={"filename": "dpr_with_errors.pdf", "observations": edited_obs},
+    )
+    assert docx_resp.status_code == 200
+    doc = Document(io.BytesIO(docx_resp.content))
+    full_text = "\n".join(p.text for p in doc.paragraphs)
+    assert "OFFICER VERIFIED: Traffic mismatch confirmed." in full_text
+    assert "Review Status: accepted" in full_text
+
+
+def test_analyze_package_multi_pdf_combines_volumes() -> None:
+    import pymupdf
+
+    d1 = pymupdf.open()
+    p1 = d1.new_page()
+    p1.insert_text((72, 72), "Chapter 2: Traffic Survey\nDesign Traffic: 48 msa")
+    pdf1 = d1.tobytes()
+    d1.close()
+
+    d2 = pymupdf.open()
+    p2 = d2.new_page()
+    p2.insert_text((72, 72), "Chapter 4: Pavement Design\nDesign Traffic: 62 msa")
+    pdf2 = d2.tobytes()
+    d2.close()
+
+    resp = client.post(
+        "/analyze-package",
+        files=[
+            ("files", ("vol1_traffic.pdf", pdf1, "application/pdf")),
+            ("files", ("vol2_pavement.pdf", pdf2, "application/pdf")),
+        ],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["stats"]["page_count"] == 2
+    r1_obs = [o for o in body["observations"] if o["rule_id"] == "R1"]
+    assert len(r1_obs) == 1
+    assert [ev["doc_name"] for ev in r1_obs[0]["evidence"]] == [
+        "vol1_traffic.pdf",
+        "vol2_pavement.pdf",
+    ]
+    png_vol2 = client.get(f"/report/{body['report_id']}/page/2.png")
+    assert png_vol2.status_code == 200
+    assert png_vol2.content.startswith(b"\x89PNG\r\n\x1a\n")

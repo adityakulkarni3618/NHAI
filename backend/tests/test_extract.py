@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from app.extract import extract_project_record
-from app.ingest import ingest_pdf
+from app.ingest import IngestResult, Page, ingest_pdf
 
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample"
 
@@ -39,3 +39,42 @@ def test_extract_errors_pdf() -> None:
     assert record.land_cost_in_summary.value == 185.0
     assert record.land_cost_in_chapter7.value is None
     assert record.land_cost_in_chapter7.confidence == 0.0
+
+
+def test_extract_header_and_text_aliases() -> None:
+    pages = [
+        Page(
+            page_no=1,
+            doc_name="vol1.pdf",
+            doc_page_no=1,
+            chapter="Traffic Survey",
+            text="Cumulative ESAL: 52.5 m.s.a.",
+            tables=[],
+        ),
+        Page(
+            page_no=2,
+            doc_name="vol2_boq.pdf",
+            doc_page_no=1,
+            chapter="Bill Of Quantities",
+            text="Bill of Quantities",
+            tables=[
+                [
+                    ["Particulars", "Qty.", "Unit", "Unit Rate", "Total Cost"],
+                    ["Earthwork", "100", "cum", "500", "50,000"],
+                    ["Grand Total", "", "", "", "50,000"],
+                ]
+            ],
+        ),
+    ]
+    res = IngestResult(
+        page_count=2,
+        pages=pages,
+        chapter_map={"Traffic Survey": [1], "Bill Of Quantities": [2]},
+    )
+    record = extract_project_record(res)
+    assert len(record.design_traffic_msa) == 1
+    assert record.design_traffic_msa[0].value == 52.5
+    assert record.design_traffic_msa[0].doc_name == "vol1.pdf"
+    assert len(record.boq_lines) == 1
+    assert record.boq_lines[0].item.doc_name == "vol2_boq.pdf"
+    assert record.boq_total.value == 50000.0
