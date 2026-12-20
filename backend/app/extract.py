@@ -13,6 +13,7 @@ class ExtractedValue(BaseModel):
     value: float | int | str | None = None
     unit: str = ""
     page: int | None = None
+    doc_name: str = ""
     chapter: str | None = None
     source_text_snippet: str = ""
     confidence: float = 0.0
@@ -54,9 +55,28 @@ def _null_val() -> ExtractedValue:
         value=None,
         unit="",
         page=None,
+        doc_name="",
         chapter=None,
         source_text_snippet="",
         confidence=0.0,
+    )
+
+
+def _make_ev(
+    page: Page,
+    value: float | str | None,
+    unit: str,
+    snippet: str,
+    confidence: float,
+) -> ExtractedValue:
+    return ExtractedValue(
+        value=value,
+        unit=unit,
+        page=page.page_no,
+        doc_name=page.doc_name,
+        chapter=page.chapter,
+        source_text_snippet=snippet,
+        confidence=confidence,
     )
 
 
@@ -87,30 +107,25 @@ def _snippet(text: str, start: int, end: int, radius: int = 45) -> str:
 
 
 def _extract_project_length(pages: list[Page]) -> ExtractedValue:
-    pattern = re.compile(r"(?:Total\s+)?Project\s+Length\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*km", re.IGNORECASE)
+    pattern = re.compile(
+        r"(?:Total\s+)?Project\s+Length\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*km",
+        re.IGNORECASE,
+    )
     for page in pages:
         for table in page.tables:
             for row in table:
                 if row and "project length" in row[0].lower() and len(row) >= 2:
                     num = _parse_number(row[1])
                     if num is not None:
-                        return ExtractedValue(
-                            value=num,
-                            unit="km",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=" | ".join(row),
-                            confidence=0.98,
-                        )
+                        return _make_ev(page, num, "km", " | ".join(row), 0.98)
         m = pattern.search(page.text)
         if m:
-            return ExtractedValue(
-                value=float(m.group(1)),
-                unit="km",
-                page=page.page_no,
-                chapter=page.chapter,
-                source_text_snippet=_snippet(page.text, m.start(), m.end()),
-                confidence=0.95,
+            return _make_ev(
+                page,
+                float(m.group(1)),
+                "km",
+                _snippet(page.text, m.start(), m.end()),
+                0.95,
             )
     return _null_val()
 
@@ -118,16 +133,18 @@ def _extract_project_length(pages: list[Page]) -> ExtractedValue:
 def _extract_design_traffic_all(pages: list[Page]) -> list[ExtractedValue]:
     results: list[ExtractedValue] = []
     seen: set[tuple[int, float]] = set()
-    pattern = re.compile(r"Design\s+Traffic\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*msa", re.IGNORECASE)
+    pattern = re.compile(
+        r"(?:Design\s+Traffic|Cumulative\s+ESAL)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:msa|m\.s\.a\.?)",
+        re.IGNORECASE,
+    )
 
     for page in pages:
         for table in page.tables:
             if not table:
                 continue
             headers = [h.lower() for h in table[0]]
-            # Table with column "Design Traffic (msa)"
             traffic_col = next(
-                (i for i, h in enumerate(headers) if "design traffic" in h),
+                (i for i, h in enumerate(headers) if "design traffic" in h or "esal" in h),
                 None,
             )
             if traffic_col is not None:
@@ -136,46 +153,20 @@ def _extract_design_traffic_all(pages: list[Page]) -> list[ExtractedValue]:
                         num = _parse_number(row[traffic_col])
                         if num is not None and (page.page_no, num) not in seen:
                             seen.add((page.page_no, num))
-                            results.append(
-                                ExtractedValue(
-                                    value=num,
-                                    unit="msa",
-                                    page=page.page_no,
-                                    chapter=page.chapter,
-                                    source_text_snippet=" | ".join(row),
-                                    confidence=0.97,
-                                )
-                            )
-            # Key-value parameter table
+                            results.append(_make_ev(page, num, "msa", " | ".join(row), 0.97))
             for row in table[1:]:
-                if row and "design traffic" in row[0].lower() and len(row) >= 2:
+                if row and ("design traffic" in row[0].lower() or "esal" in row[0].lower()) and len(row) >= 2:
                     num = _parse_number(row[1])
-                    if num is not None and "msa" in row[1].lower() and (page.page_no, num) not in seen:
+                    if num is not None and ("msa" in row[1].lower() or "m.s.a" in row[1].lower()) and (page.page_no, num) not in seen:
                         seen.add((page.page_no, num))
-                        results.append(
-                            ExtractedValue(
-                                value=num,
-                                unit="msa",
-                                page=page.page_no,
-                                chapter=page.chapter,
-                                source_text_snippet=" | ".join(row),
-                                confidence=0.97,
-                            )
-                        )
+                        results.append(_make_ev(page, num, "msa", " | ".join(row), 0.97))
 
         for m in pattern.finditer(page.text):
             num = float(m.group(1))
             if (page.page_no, num) not in seen:
                 seen.add((page.page_no, num))
                 results.append(
-                    ExtractedValue(
-                        value=num,
-                        unit="msa",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=_snippet(page.text, m.start(), m.end()),
-                        confidence=0.95,
-                    )
+                    _make_ev(page, num, "msa", _snippet(page.text, m.start(), m.end()), 0.95)
                 )
 
     return results
@@ -189,23 +180,15 @@ def _extract_subgrade_cbr(pages: list[Page]) -> ExtractedValue:
                 if row and "subgrade cbr" in row[0].lower() and len(row) >= 2:
                     num = _parse_number(row[1])
                     if num is not None:
-                        return ExtractedValue(
-                            value=num,
-                            unit="%",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=" | ".join(row),
-                            confidence=0.97,
-                        )
+                        return _make_ev(page, num, "%", " | ".join(row), 0.97)
         m = pattern.search(page.text)
         if m:
-            return ExtractedValue(
-                value=float(m.group(1)),
-                unit="%",
-                page=page.page_no,
-                chapter=page.chapter,
-                source_text_snippet=_snippet(page.text, m.start(), m.end()),
-                confidence=0.95,
+            return _make_ev(
+                page,
+                float(m.group(1)),
+                "%",
+                _snippet(page.text, m.start(), m.end()),
+                0.95,
             )
     return _null_val()
 
@@ -213,30 +196,23 @@ def _extract_subgrade_cbr(pages: list[Page]) -> ExtractedValue:
 def _extract_culvert_count_report(pages: list[Page]) -> ExtractedValue:
     pattern = re.compile(r"Total\s+Culverts\s*[:\-]?\s*(\d+)", re.IGNORECASE)
     for page in pages:
-        if "chapter 6" in page.chapter.lower() or "boq" in page.chapter.lower():
+        chap_lower = page.chapter.lower()
+        if "chapter 6" in chap_lower or "boq" in chap_lower or "bill of quantities" in chap_lower:
             continue
         for table in page.tables:
             for row in table:
                 if row and "culvert" in row[0].lower() and len(row) >= 2:
                     num = _parse_number(row[1])
                     if num is not None:
-                        return ExtractedValue(
-                            value=int(num),
-                            unit="nos",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=" | ".join(row),
-                            confidence=0.97,
-                        )
+                        return _make_ev(page, int(num), "nos", " | ".join(row), 0.97)
         m = pattern.search(page.text)
         if m:
-            return ExtractedValue(
-                value=int(m.group(1)),
-                unit="nos",
-                page=page.page_no,
-                chapter=page.chapter,
-                source_text_snippet=_snippet(page.text, m.start(), m.end()),
-                confidence=0.95,
+            return _make_ev(
+                page,
+                int(m.group(1)),
+                "nos",
+                _snippet(page.text, m.start(), m.end()),
+                0.95,
             )
     return _null_val()
 
@@ -248,16 +224,25 @@ def _extract_chainage_sections(pages: list[Page]) -> list[ChainageSection]:
             if len(table) < 2:
                 continue
             headers = [h.lower() for h in table[0]]
-            has_from = any("from" in h and "chainage" in h for h in headers)
-            has_to = any("to" in h and "chainage" in h for h in headers)
-            has_len = any("length" in h for h in headers)
-            if not (has_from and has_to and has_len):
+            from_col = next(
+                (i for i, h in enumerate(headers) if ("from" in h or "start" in h) and "chainage" in h),
+                None,
+            )
+            to_col = next(
+                (i for i, h in enumerate(headers) if ("to" in h or "end" in h) and "chainage" in h),
+                None,
+            )
+            len_col = next((i for i, h in enumerate(headers) if "length" in h), None)
+            if None in (from_col, to_col, len_col):
                 continue
 
-            sec_col = next((i for i, h in enumerate(headers) if "section" in h and "id" in h), 0)
-            from_col = next(i for i, h in enumerate(headers) if "from" in h and "chainage" in h)
-            to_col = next(i for i, h in enumerate(headers) if "to" in h and "chainage" in h)
-            len_col = next(i for i, h in enumerate(headers) if "length" in h)
+            assert from_col is not None
+            assert to_col is not None
+            assert len_col is not None
+            sec_col = next(
+                (i for i, h in enumerate(headers) if "section" in h or "stretch" in h),
+                0,
+            )
 
             for row in table[1:]:
                 if max(sec_col, from_col, to_col, len_col) >= len(row):
@@ -270,38 +255,10 @@ def _extract_chainage_sections(pages: list[Page]) -> list[ChainageSection]:
                 row_snippet = " | ".join(row)
                 sections.append(
                     ChainageSection(
-                        section_id=ExtractedValue(
-                            value=row[sec_col].strip(),
-                            unit="",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=row_snippet,
-                            confidence=0.98,
-                        ),
-                        from_km=ExtractedValue(
-                            value=from_val,
-                            unit="km",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=row_snippet,
-                            confidence=0.96 if from_val is not None else 0.0,
-                        ),
-                        to_km=ExtractedValue(
-                            value=to_val,
-                            unit="km",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=row_snippet,
-                            confidence=0.96 if to_val is not None else 0.0,
-                        ),
-                        length_km=ExtractedValue(
-                            value=length_val,
-                            unit="km",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=row_snippet,
-                            confidence=0.98,
-                        ),
+                        section_id=_make_ev(page, row[sec_col].strip(), "", row_snippet, 0.98),
+                        from_km=_make_ev(page, from_val, "km", row_snippet, 0.96 if from_val is not None else 0.0),
+                        to_km=_make_ev(page, to_val, "km", row_snippet, 0.96 if to_val is not None else 0.0),
+                        length_km=_make_ev(page, length_val, "km", row_snippet, 0.98),
                     )
                 )
     return sections
@@ -317,11 +274,17 @@ def _extract_boq(pages: list[Page]) -> tuple[list[BoqLine], ExtractedValue, Extr
             if len(table) < 2:
                 continue
             headers = [h.lower() for h in table[0]]
-            item_col = next((i for i, h in enumerate(headers) if "item" in h or "description" in h), None)
+            item_col = next(
+                (i for i, h in enumerate(headers) if any(k in h for k in ("item", "description", "particulars"))),
+                None,
+            )
             qty_col = next((i for i, h in enumerate(headers) if "qty" in h or "quantity" in h), None)
-            unit_col = next((i for i, h in enumerate(headers) if "unit" in h), None)
+            unit_col = next((i for i, h in enumerate(headers) if "unit" in h and "rate" not in h), None)
             rate_col = next((i for i, h in enumerate(headers) if "rate" in h), None)
-            amt_col = next((i for i, h in enumerate(headers) if "amount" in h), None)
+            amt_col = next(
+                (i for i, h in enumerate(headers) if "amount" in h or "total cost" in h or h.strip() == "cost"),
+                None,
+            )
 
             if None in (item_col, qty_col, rate_col, amt_col):
                 continue
@@ -337,79 +300,32 @@ def _extract_boq(pages: list[Page]) -> tuple[list[BoqLine], ExtractedValue, Extr
                 item_name = row[item_col].strip()
                 row_snippet = " | ".join(row)
                 amt_num = _parse_number(row[amt_col])
-
-                if "boq total" in item_name.lower() or item_name.lower() == "total":
-                    if amt_num is not None:
-                        boq_total = ExtractedValue(
-                            value=amt_num,
-                            unit="INR",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=row_snippet,
-                            confidence=0.98,
-                        )
-                    continue
-
                 qty_num = _parse_number(row[qty_col])
                 rate_num = _parse_number(row[rate_col])
-                unit_str = row[unit_col].strip() if unit_col is not None and unit_col < len(row) else ""
 
+                is_total_label = any(
+                    tok in item_name.lower() for tok in ("boq total", "grand total")
+                ) or item_name.lower() in {"total", "sub-total", "subtotal"}
+                if is_total_label and qty_num is None and rate_num is None:
+                    if amt_num is not None:
+                        boq_total = _make_ev(page, amt_num, "INR", row_snippet, 0.98)
+                    continue
+
+                unit_str = row[unit_col].strip() if unit_col is not None and unit_col < len(row) else ""
                 if not item_name or qty_num is None or rate_num is None or amt_num is None:
                     continue
 
                 line = BoqLine(
-                    item=ExtractedValue(
-                        value=item_name,
-                        unit="",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.98,
-                    ),
-                    qty=ExtractedValue(
-                        value=qty_num,
-                        unit=unit_str,
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.98,
-                    ),
-                    unit=ExtractedValue(
-                        value=unit_str,
-                        unit="",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.98,
-                    ),
-                    rate=ExtractedValue(
-                        value=rate_num,
-                        unit="INR",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.98,
-                    ),
-                    amount=ExtractedValue(
-                        value=amt_num,
-                        unit="INR",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.98,
-                    ),
+                    item=_make_ev(page, item_name, "", row_snippet, 0.98),
+                    qty=_make_ev(page, qty_num, unit_str, row_snippet, 0.98),
+                    unit=_make_ev(page, unit_str, "", row_snippet, 0.98),
+                    rate=_make_ev(page, rate_num, "INR", row_snippet, 0.98),
+                    amount=_make_ev(page, amt_num, "INR", row_snippet, 0.98),
                 )
                 boq_lines.append(line)
 
                 if "culvert" in item_name.lower() and culvert_boq.value is None:
-                    culvert_boq = ExtractedValue(
-                        value=int(qty_num),
-                        unit=unit_str or "nos",
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=row_snippet,
-                        confidence=0.97,
-                    )
+                    culvert_boq = _make_ev(page, int(qty_num), unit_str or "nos", row_snippet, 0.97)
 
     return boq_lines, boq_total, culvert_boq
 
@@ -425,50 +341,35 @@ def _extract_land_costs(pages: list[Page]) -> tuple[ExtractedValue, ExtractedVal
 
     for page in pages:
         chap_lower = page.chapter.lower()
-        if "chapter 6" in chap_lower or "cost" in chap_lower:
+        if "chapter 6" in chap_lower or "cost" in chap_lower or "boq" in chap_lower:
             for table in page.tables:
                 for row in table:
                     if row and "land acquisition" in row[0].lower() and len(row) >= 2:
                         num = _parse_number(row[1])
                         if num is not None:
-                            summary_cost = ExtractedValue(
-                                value=num,
-                                unit="INR Crore",
-                                page=page.page_no,
-                                chapter=page.chapter,
-                                source_text_snippet=" | ".join(row),
-                                confidence=0.97,
-                            )
+                            summary_cost = _make_ev(page, num, "INR Crore", " | ".join(row), 0.97)
 
         if "chapter 7" in chap_lower or "land acquisition" in chap_lower:
             for table in page.tables:
                 if not table:
                     continue
                 headers = [h.lower() for h in table[0]]
-                cost_col = next((i for i, h in enumerate(headers) if "cost" in h), None)
+                cost_col = next((i for i, h in enumerate(headers) if "cost" in h or "amount" in h), None)
                 if cost_col is not None:
                     for row in table[1:]:
                         if row and "land acquisition" in row[0].lower() and cost_col < len(row):
                             num = _parse_number(row[cost_col])
                             if num is not None:
-                                chapter7_cost = ExtractedValue(
-                                    value=num,
-                                    unit="INR Crore",
-                                    page=page.page_no,
-                                    chapter=page.chapter,
-                                    source_text_snippet=" | ".join(row),
-                                    confidence=0.97,
-                                )
+                                chapter7_cost = _make_ev(page, num, "INR Crore", " | ".join(row), 0.97)
             if chapter7_cost.value is None:
                 m = text_pattern.search(page.text)
                 if m:
-                    chapter7_cost = ExtractedValue(
-                        value=float(m.group(1)),
-                        unit=f"INR {m.group(2) or 'Crore'}".strip(),
-                        page=page.page_no,
-                        chapter=page.chapter,
-                        source_text_snippet=_snippet(page.text, m.start(), m.end()),
-                        confidence=0.94,
+                    chapter7_cost = _make_ev(
+                        page,
+                        float(m.group(1)),
+                        f"INR {m.group(2) or 'Crore'}".strip(),
+                        _snippet(page.text, m.start(), m.end()),
+                        0.94,
                     )
 
     return summary_cost, chapter7_cost
@@ -487,26 +388,12 @@ def _extract_geometric_params(pages: list[Page]) -> tuple[ExtractedValue, Extrac
                 if "design speed" in key and design_speed.value is None:
                     num = _parse_number(row[1])
                     if num is not None:
-                        design_speed = ExtractedValue(
-                            value=num,
-                            unit="km/h",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=" | ".join(row),
-                            confidence=0.96,
-                        )
-                if "carriageway width" in key and lane_width.value is None:
+                        design_speed = _make_ev(page, num, "km/h", " | ".join(row), 0.96)
+                if ("carriageway width" in key or "lane width" in key) and lane_width.value is None:
                     m = re.search(r"(\d+(?:\.\d+)?)\s*m\s*\)", row[1])
                     num = float(m.group(1)) if m else _parse_number(row[1])
                     if num is not None:
-                        lane_width = ExtractedValue(
-                            value=num,
-                            unit="m",
-                            page=page.page_no,
-                            chapter=page.chapter,
-                            source_text_snippet=" | ".join(row),
-                            confidence=0.94,
-                        )
+                        lane_width = _make_ev(page, num, "m", " | ".join(row), 0.94)
     return design_speed, lane_width
 
 

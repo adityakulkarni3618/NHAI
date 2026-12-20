@@ -14,6 +14,7 @@ Severity = Literal["Critical", "Major", "Minor", "Advisory"]
 
 class EvidenceItem(BaseModel):
     page: int | None = None
+    doc_name: str = ""
     chapter: str | None = None
     snippet: str = ""
 

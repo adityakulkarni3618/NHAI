@@ -6,8 +6,17 @@ from pathlib import Path
 
 import yaml
 
-from app.extract import ProjectRecord
+from app.extract import ExtractedValue, ProjectRecord
 from app.rules.base import EvidenceItem, Finding, Rule, register_rule
+
+
+def _ev(item: ExtractedValue) -> EvidenceItem:
+    return EvidenceItem(
+        page=item.page,
+        doc_name=item.doc_name,
+        chapter=item.chapter,
+        snippet=item.source_text_snippet,
+    )
 
 REQUIRED_CHAPTERS_PATH = Path(__file__).resolve().parent / "required_chapters.yaml"
 
@@ -48,10 +57,7 @@ class TrafficConsistencyRule(Rule):
             f"{ev.value} {ev.unit} ({ev.chapter or 'Unknown'}, p.{ev.page})"
             for ev in valid
         ]
-        evidence = [
-            EvidenceItem(page=ev.page, chapter=ev.chapter, snippet=ev.source_text_snippet)
-            for ev in valid
-        ]
+        evidence = [_ev(ev) for ev in valid]
         chapters = ", ".join(dict.fromkeys(ev.chapter or "Unknown" for ev in valid))
         return [
             Finding(
@@ -90,21 +96,9 @@ class ChainageLengthRule(Rule):
         if rel_diff <= 0.005:
             return [], None
 
-        evidence = [
-            EvidenceItem(
-                page=record.project_length_km.page,
-                chapter=record.project_length_km.chapter,
-                snippet=record.project_length_km.source_text_snippet,
-            )
-        ]
+        evidence = [_ev(record.project_length_km)]
         for sec in record.chainage_sections:
-            evidence.append(
-                EvidenceItem(
-                    page=sec.length_km.page,
-                    chapter=sec.length_km.chapter,
-                    snippet=sec.length_km.source_text_snippet,
-                )
-            )
+            evidence.append(_ev(sec.length_km))
         return [
             Finding(
                 rule_id=self.id,
@@ -151,16 +145,8 @@ class CulvertCountRule(Rule):
                     f"{round(boq_val)} nos (p.{record.culvert_count_boq.page})."
                 ),
                 evidence=[
-                    EvidenceItem(
-                        page=record.culvert_count_report.page,
-                        chapter=record.culvert_count_report.chapter,
-                        snippet=record.culvert_count_report.source_text_snippet,
-                    ),
-                    EvidenceItem(
-                        page=record.culvert_count_boq.page,
-                        chapter=record.culvert_count_boq.chapter,
-                        snippet=record.culvert_count_boq.source_text_snippet,
-                    ),
+                    _ev(record.culvert_count_report),
+                    _ev(record.culvert_count_boq),
                 ],
             )
         ], None
@@ -198,13 +184,7 @@ class BoqLineArithmeticRule(Rule):
                             f"{qty:,.0f} x {rate:,.0f} = {expected:,.0f} INR, "
                             f"but stated amount is {amt:,.0f} INR."
                         ),
-                        evidence=[
-                            EvidenceItem(
-                                page=line.item.page,
-                                chapter=line.item.chapter,
-                                snippet=line.item.source_text_snippet,
-                            )
-                        ],
+                        evidence=[_ev(line.item)],
                     )
                 )
         return findings, None
@@ -243,13 +223,7 @@ class BoqTotalRule(Rule):
                     f"{boq_total:,.0f} INR, while sum of extracted line amounts is "
                     f"{line_sum:,.0f} INR (difference {abs(boq_total - line_sum):,.0f} INR)."
                 ),
-                evidence=[
-                    EvidenceItem(
-                        page=record.boq_total.page,
-                        chapter=record.boq_total.chapter,
-                        snippet=record.boq_total.source_text_snippet,
-                    )
-                ],
+                evidence=[_ev(record.boq_total)],
             )
         ], None
 
@@ -282,13 +256,7 @@ class CrossReferenceLandCostRule(Rule):
                         f"(p.{record.land_cost_in_summary.page}), but supporting cost line is "
                         "missing in Chapter 7 (Land Acquisition)."
                     ),
-                    evidence=[
-                        EvidenceItem(
-                            page=record.land_cost_in_summary.page,
-                            chapter=record.land_cost_in_summary.chapter,
-                            snippet=record.land_cost_in_summary.source_text_snippet,
-                        )
-                    ],
+                    evidence=[_ev(record.land_cost_in_summary)],
                 )
             ], None
 
@@ -306,16 +274,8 @@ class CrossReferenceLandCostRule(Rule):
                         f"(p.{record.land_cost_in_chapter7.page})."
                     ),
                     evidence=[
-                        EvidenceItem(
-                            page=record.land_cost_in_summary.page,
-                            chapter=record.land_cost_in_summary.chapter,
-                            snippet=record.land_cost_in_summary.source_text_snippet,
-                        ),
-                        EvidenceItem(
-                            page=record.land_cost_in_chapter7.page,
-                            chapter=record.land_cost_in_chapter7.chapter,
-                            snippet=record.land_cost_in_chapter7.source_text_snippet,
-                        ),
+                        _ev(record.land_cost_in_summary),
+                        _ev(record.land_cost_in_chapter7),
                     ],
                 )
             ], None
@@ -387,13 +347,7 @@ class TechnicalStandardsRule(Rule):
                         f"Design speed {speed:.0f} km/h (p.{record.design_speed_kmph.page}) is "
                         "below the 100 km/h ruling speed for 4-lane National Highways in plain terrain."
                     ),
-                    evidence=[
-                        EvidenceItem(
-                            page=record.design_speed_kmph.page,
-                            chapter=record.design_speed_kmph.chapter,
-                            snippet=record.design_speed_kmph.source_text_snippet,
-                        )
-                    ],
+                    evidence=[_ev(record.design_speed_kmph)],
                 )
             )
 
@@ -409,13 +363,7 @@ class TechnicalStandardsRule(Rule):
                         f"Lane width {lane_width:.2f} m (p.{record.lane_width_m.page}) is "
                         "below the standard 3.50 m requirement."
                     ),
-                    evidence=[
-                        EvidenceItem(
-                            page=record.lane_width_m.page,
-                            chapter=record.lane_width_m.chapter,
-                            snippet=record.lane_width_m.source_text_snippet,
-                        )
-                    ],
+                    evidence=[_ev(record.lane_width_m)],
                 )
             )
 
@@ -431,13 +379,7 @@ class TechnicalStandardsRule(Rule):
                         f"Design subgrade CBR {cbr:.1f}% (p.{record.subgrade_cbr.page}) is below 5%; "
                         "verify subgrade stabilization or capping layer design."
                     ),
-                    evidence=[
-                        EvidenceItem(
-                            page=record.subgrade_cbr.page,
-                            chapter=record.subgrade_cbr.chapter,
-                            snippet=record.subgrade_cbr.source_text_snippet,
-                        )
-                    ],
+                    evidence=[_ev(record.subgrade_cbr)],
                 )
             )
 

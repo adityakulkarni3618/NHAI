@@ -185,7 +185,7 @@ def export_observations_csv(observations: list[Observation]) -> bytes:
     )
     for obs in observations:
         evidence_str = " || ".join(
-            f"p.{ev.page} ({ev.chapter or 'N/A'}): {ev.snippet}"
+            f"{f'{ev.doc_name} ' if ev.doc_name else ''}p.{ev.page} ({ev.chapter or 'N/A'}): {ev.snippet}"
             for ev in obs.evidence
         )
         writer.writerow(
@@ -234,7 +234,7 @@ def export_observations_docx(
         doc.add_paragraph("No discrepancies were detected by the automated validation rules.")
     else:
         for obs in observations:
-            doc.add_heading(f"{obs.obs_id} — {obs.severity} ({obs.rule_id})", level=3)
+            doc.add_heading(f"{obs.obs_id} | {obs.severity} ({obs.rule_id})", level=3)
             doc.add_paragraph(f"Chapter: {obs.chapter} | Primary Page: {obs.page or 'N/A'}")
             doc.add_paragraph(f"Applicable Reference: {obs.code_reference}")
             doc.add_paragraph(f"Observation: {obs.finding}")
@@ -243,8 +243,9 @@ def export_observations_docx(
             if obs.evidence:
                 doc.add_paragraph("Supporting Evidence:")
                 for ev in obs.evidence:
+                    doc_prefix = f"{ev.doc_name} | " if ev.doc_name else ""
                     doc.add_paragraph(
-                        f"Page {ev.page or 'N/A'} ({ev.chapter or 'N/A'}): {ev.snippet}",
+                        f"{doc_prefix}Page {ev.page or 'N/A'} ({ev.chapter or 'N/A'}): {ev.snippet}",
                         style="List Bullet",
                     )
 

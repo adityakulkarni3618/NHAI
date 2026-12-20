@@ -16,6 +16,9 @@ SCANNED_TEXT_THRESHOLD = 40
 CHAPTER_HEADING_RE = re.compile(
     r"(?im)^\s*(?:chapter|section)\s+(\d+)\s*[:\-–.]\s*([^\n]+?)\s*$"
 )
+STANDALONE_CHAPTER_RE = re.compile(
+    r"(?im)^\s*(?:\d+(?:\.0)?\s*[:\-–.]?\s*)?(project\s+summary|executive\s+summary|traffic\s+survey|geometric\s+design|pavement\s+design|structures|bill\s+of\s+quantities|boq\s*&\s*cost|cost\s+estimate|land\s+acquisition)\s*$"
+)
 DRAWING_HINT_RE = re.compile(
     r"(?i)\b(general\s+arrangement\s+drawing|gad|cross[\s\-]?section|plan\s+and\s+profile|scale\s*1\s*:)\b"
 )
@@ -23,6 +26,8 @@ DRAWING_HINT_RE = re.compile(
 
 class Page(BaseModel):
     page_no: int
+    doc_name: str = ""
+    doc_page_no: int | None = None
     text: str
     tables: list[list[list[str]]] = Field(default_factory=list)
     is_scanned: bool = False
@@ -71,6 +76,10 @@ def detect_chapter_heading(text: str) -> str | None:
         num = match.group(1).strip()
         title = re.sub(r"\s+", " ", match.group(2)).strip()
         return f"Chapter {num}: {title}"
+    standalone = STANDALONE_CHAPTER_RE.search(head)
+    if standalone:
+        title = re.sub(r"\s+", " ", standalone.group(1)).strip().title()
+        return title
     return None
 
 
@@ -89,16 +98,12 @@ def segment_chapters(pages: list[Page]) -> dict[str, list[int]]:
     return chapter_map
 
 
-def ingest_pdf(
-    source: str | Path | bytes,
-    scanned_threshold: int = SCANNED_TEXT_THRESHOLD,
-) -> IngestResult:
-    """Ingest a PDF file path or raw bytes into classified Page objects and a chapter map."""
-    if isinstance(source, (str, Path)):
-        pdf_bytes = Path(source).read_bytes()
-    else:
-        pdf_bytes = source
-
+def _ingest_single_pdf(
+    pdf_bytes: bytes,
+    doc_name: str,
+    start_page_no: int,
+    scanned_threshold: int,
+) -> list[Page]:
     pages: list[Page] = []
     fitz_doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
@@ -142,7 +147,9 @@ def ingest_pdf(
 
                 pages.append(
                     Page(
-                        page_no=idx + 1,
+                        page_no=start_page_no + idx,
+                        doc_name=doc_name,
+                        doc_page_no=idx + 1,
                         text=text,
                         tables=tables,
                         is_scanned=is_scanned,
@@ -152,6 +159,43 @@ def ingest_pdf(
                 )
     finally:
         fitz_doc.close()
+    return pages
+
+
+def ingest_pdf(
+    source: str | Path | bytes,
+    scanned_threshold: int = SCANNED_TEXT_THRESHOLD,
+    doc_name: str = "",
+) -> IngestResult:
+    """Ingest a PDF file path or raw bytes into classified Page objects and a chapter map."""
+    if isinstance(source, (str, Path)):
+        path = Path(source)
+        pdf_bytes = path.read_bytes()
+        resolved_name = doc_name or path.name
+    else:
+        pdf_bytes = source
+        resolved_name = doc_name
+
+    pages = _ingest_single_pdf(pdf_bytes, resolved_name, 1, scanned_threshold)
+    chapter_map = segment_chapters(pages)
+    return IngestResult(
+        page_count=len(pages),
+        pages=pages,
+        chapter_map=chapter_map,
+    )
+
+
+def ingest_pdfs(
+    sources: list[tuple[str, bytes]],
+    scanned_threshold: int = SCANNED_TEXT_THRESHOLD,
+) -> IngestResult:
+    """Ingest a multi-PDF DPR package into a unified page sequence and chapter map."""
+    pages: list[Page] = []
+    next_page = 1
+    for doc_name, pdf_bytes in sources:
+        doc_pages = _ingest_single_pdf(pdf_bytes, doc_name, next_page, scanned_threshold)
+        pages.extend(doc_pages)
+        next_page += len(doc_pages)
 
     chapter_map = segment_chapters(pages)
     return IngestResult(
@@ -159,3 +203,15 @@ def ingest_pdf(
         pages=pages,
         chapter_map=chapter_map,
     )
+
+
+def render_page_png(pdf_bytes: bytes, zero_based_index: int, dpi: int = 144) -> bytes:
+    """Render a single PDF page to PNG bytes for visual verification."""
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        if zero_based_index < 0 or zero_based_index >= len(doc):
+            raise IndexError("Page index out of range")
+        pix = doc[zero_based_index].get_pixmap(dpi=dpi)
+        return pix.tobytes("png")
+    finally:
+        doc.close()
