@@ -65,7 +65,7 @@ All rules return `([], "not enough data: ...")` when prerequisite fields are nul
 Evaluated on two generated 25-page synthetic DPRs (`backend/sample/dpr_clean.pdf` and `backend/sample/dpr_with_errors.pdf`):
 - **Planted Discrepancies Caught (`E1`-`E6`)**: **6 / 6 (100%)** (`OBS-001` through `OBS-006`, citing pages `2, 5, 8, 11, 14, 17, 18`).
 - **False Positives on Clean DPR**: **0 / 0** (`dpr_clean.pdf` returns 0 observations).
-- **Automated Test Suite**: `19 / 19` pytest cases passing across ingestion, extraction, rules `R1`-`R8`, observation exports/fallback, and API endpoints.
+- **Automated Test Suite**: `23 / 23` pytest cases passing across ingestion, multi-PDF packages, header aliases, rules `R1`-`R8`, page PNG rendering, observation exports/fallback, and API endpoints.
 - **Latency**: ~7.4 seconds locally on a 25-page PDF (9 table pages, 16 text pages).
 
 ## 4. Limitations & Future Work

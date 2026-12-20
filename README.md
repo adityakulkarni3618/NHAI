@@ -28,8 +28,8 @@ flowchart LR
 .
 ├── backend/
 │   ├── app/
-│   │   ├── main.py              # FastAPI app (/health, /analyze, /analyze-sample, /report/*)
-│   │   ├── ingest.py            # PDF ingestion, page classification, OCR fallback, chapter map
+│   │   ├── main.py              # FastAPI app (/health, /analyze, /analyze-package, /analyze-sample, /report/*, /export/docx)
+│   │   ├── ingest.py            # PDF/package ingestion, page classification, PNG render, OCR fallback, chapter map
 │   │   ├── extract.py           # Regex & table extraction -> ProjectRecord
 │   │   ├── observations.py      # Observation formatter, optional LLM polish, CSV/DOCX export
 │   │   └── rules/
@@ -42,11 +42,11 @@ flowchart LR
 │   │   ├── dpr_clean.pdf        # Synthetic clean DPR (0 errors)
 │   │   ├── dpr_with_errors.pdf  # Synthetic DPR with 6 planted discrepancies
 │   │   └── planted_errors.json  # Ground-truth manifest (E1-E6)
-│   └── tests/                   # 19 pytest tests covering modules & API
+│   └── tests/                   # 23 pytest tests covering modules & API
 ├── frontend/
 │   ├── src/app/
-│   │   ├── page.tsx             # Drag-and-drop PDF upload + sample demo buttons
-│   │   └── results/page.tsx     # Summary cards, parameter snapshot, evidence panel, Accept/Edit/Reject
+│   │   ├── page.tsx             # Single/multi-PDF upload, cold-start retry, sample demo buttons
+│   │   └── results/page.tsx     # Summary cards, page preview, BOQ/chainage audit, Accept/Edit/Reject, reviewed exports
 │   └── vercel.json
 ├── docs/
 │   ├── CONCEPT_NOTE.md          # Hackathon Deliverable 1: Concept Note
