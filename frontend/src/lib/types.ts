@@ -44,7 +44,15 @@ export interface Observation {
   evidence: EvidenceItem[];
   suggested_action: string;
   status: ReviewStatus;
+  reviewer_note?: string;
   polish_mode: "template" | "llm" | "template_fallback";
+}
+
+export interface RuleMeta {
+  id: string;
+  title: string;
+  severity: Severity;
+  code_reference: string;
 }
 
 export interface ProjectRecord {

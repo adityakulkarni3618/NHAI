@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, Observation } from "./types";
+import type { AnalyzeResponse, Observation, RuleMeta } from "./types";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -11,6 +11,14 @@ export async function checkHealth(): Promise<{ status: string }> {
     throw new Error(`Health check failed (HTTP ${res.status})`);
   }
   return (await res.json()) as { status: string };
+}
+
+export async function fetchRules(): Promise<RuleMeta[]> {
+  const res = await fetch(`${API_BASE_URL}/rules`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch rules (HTTP ${res.status})`);
+  }
+  return (await res.json()) as RuleMeta[];
 }
 
 async function parseErrorDetail(res: Response): Promise<string> {
@@ -87,6 +95,19 @@ export function docxDownloadUrl(reportId: string): string {
   return `${API_BASE_URL}/report/${reportId}.docx`;
 }
 
-export function pagePreviewUrl(reportId: string, pageNo: number): string {
-  return `${API_BASE_URL}/report/${reportId}/page/${pageNo}.png`;
+export function pagePreviewUrl(
+  reportId: string,
+  pageNo: number,
+  highlightSnippets?: string[]
+): string {
+  const base = `${API_BASE_URL}/report/${reportId}/page/${pageNo}.png`;
+  if (!highlightSnippets || highlightSnippets.length === 0) return base;
+  const joined = highlightSnippets
+    .flatMap((s) => s.split("|"))
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 2)
+    .slice(0, 8)
+    .join("|");
+  if (!joined) return base;
+  return `${base}?q=${encodeURIComponent(joined)}`;
 }

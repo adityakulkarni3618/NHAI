@@ -10,21 +10,24 @@ import {
   analyzePdf,
   analyzeSample,
   checkHealth,
+  fetchRules,
 } from "@/lib/api";
-import type { AnalyzeResponse } from "@/lib/types";
+import type { AnalyzeResponse, RuleMeta } from "@/lib/types";
 
 const MAX_MB = 25;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 
-const CHECK_LIST = [
-  { id: "R1", label: "Traffic Consistency (Ch. 2 vs Ch. 4)" },
-  { id: "R2", label: "Length vs Chainage Sum (0.5% tol.)" },
-  { id: "R3", label: "Culvert Count (Structures vs BOQ)" },
-  { id: "R4", label: "BOQ Line Arithmetic (Qty x Rate)" },
-  { id: "R5", label: "BOQ Total vs Line Sum" },
-  { id: "R6", label: "Cost Summary vs Ch. 7 Cross-Ref" },
-  { id: "R7", label: "Required DPR Chapters (1-7)" },
-  { id: "R8", label: "IRC:SP:84 & IRC:37 Thresholds" },
+const DEFAULT_RULES: RuleMeta[] = [
+  { id: "R1", title: "Design Traffic Consistency Across Chapters", severity: "Critical", code_reference: "IRC:37-2018 Cl. 4.4" },
+  { id: "R2", title: "Project Length vs Chainage Schedule Sum", severity: "Critical", code_reference: "IRC:SP:84 / Schedule-A" },
+  { id: "R3", title: "Culvert Count Consistency (Structures vs BOQ)", severity: "Major", code_reference: "IRC:SP:13 / MoRTH" },
+  { id: "R4", title: "BOQ Line Arithmetic Verification (Qty x Rate)", severity: "Critical", code_reference: "NHAI Works Manual" },
+  { id: "R5", title: "BOQ Total Reconciliation Against Line Sum", severity: "Critical", code_reference: "NHAI Cost Estimate" },
+  { id: "R6", title: "Cross-Reference Completeness (Summary vs Ch. 7)", severity: "Major", code_reference: "NHAI DPR Checklist" },
+  { id: "R7", title: "Required DPR Chapters Completeness", severity: "Major", code_reference: "NHAI Standard Format" },
+  { id: "R8", title: "IRC Geometric & Subgrade Threshold Check", severity: "Minor", code_reference: "IRC:SP:84 / IRC:37" },
+  { id: "R9", title: "Duplicate BOQ Line Item Detection", severity: "Major", code_reference: "NHAI Works Manual" },
+  { id: "R10", title: "Chainage Schedule Gap & Overlap Check", severity: "Major", code_reference: "IRC:SP:84 / Schedule-A" },
 ];
 
 type HealthStatus = "loading" | "waking" | "ok" | "error";
@@ -34,6 +37,7 @@ export default function UploadPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [health, setHealth] = useState<HealthStatus>("loading");
+  const [rules, setRules] = useState<RuleMeta[]>(DEFAULT_RULES);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -44,6 +48,11 @@ export default function UploadPage() {
     try {
       await checkHealth();
       setHealth("ok");
+      fetchRules()
+        .then((list) => {
+          if (list.length > 0) setRules(list);
+        })
+        .catch(() => {});
       return true;
     } catch {
       if (attempt < 4) {
@@ -350,18 +359,23 @@ export default function UploadPage() {
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Validation Rules Checked (R1-R8)
+          Validation Rules Checked ({rules.length})
         </h3>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {CHECK_LIST.map((rule) => (
+          {rules.map((rule) => (
             <div
               key={rule.id}
-              className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-700"
             >
-              <span className="font-mono font-semibold text-blue-700">
-                {rule.id}
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold text-blue-700">
+                  {rule.id}
+                </span>
+                <span>{rule.title}</span>
+              </div>
+              <span className="shrink-0 text-[11px] text-slate-500">
+                {rule.severity}
               </span>
-              <span>{rule.label}</span>
             </div>
           ))}
         </div>

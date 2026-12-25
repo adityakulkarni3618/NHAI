@@ -138,9 +138,50 @@ export default function ResultsPage() {
     }
   }, [selectedObs?.obs_id, selectedObs]);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (activeTab !== "observations" || filteredObservations.length === 0) {
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const idx = filteredObservations.findIndex(
+        (o) => o.obs_id === selectedObs?.obs_id
+      );
+      if (e.key === "ArrowDown") {
+        const next = filteredObservations[Math.min(idx + 1, filteredObservations.length - 1)];
+        if (next) setSelectedId(next.obs_id);
+      } else {
+        const prev = filteredObservations[Math.max(idx - 1, 0)];
+        if (prev) setSelectedId(prev.obs_id);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTab, filteredObservations, selectedObs?.obs_id]);
+
   function updateObservationStatus(obsId: string, status: ReviewStatus) {
     const updated = observations.map((o) =>
       o.obs_id === obsId ? { ...o, status } : o
+    );
+    persistObservations(updated);
+  }
+
+  function bulkUpdateFilteredStatus(status: ReviewStatus) {
+    const targetIds = new Set(filteredObservations.map((o) => o.obs_id));
+    const updated = observations.map((o) =>
+      targetIds.has(o.obs_id) ? { ...o, status } : o
+    );
+    persistObservations(updated);
+  }
+
+  function updateReviewerNote(obsId: string, reviewerNote: string) {
+    const updated = observations.map((o) =>
+      o.obs_id === obsId ? { ...o, reviewer_note: reviewerNote } : o
     );
     persistObservations(updated);
   }
@@ -165,6 +206,7 @@ export default function ResultsPage() {
       "finding",
       "suggested_action",
       "status",
+      "reviewer_note",
     ].join(",");
     const rows = observations.map((o) =>
       [
@@ -177,6 +219,7 @@ export default function ResultsPage() {
         csvCell(o.finding),
         csvCell(o.suggested_action),
         csvCell(o.status),
+        csvCell(o.reviewer_note || ""),
       ].join(",")
     );
     const blob = new Blob([[header, ...rows].join("\n")], {
@@ -458,6 +501,25 @@ export default function ResultsPage() {
               <option value="accepted">Accepted</option>
               <option value="rejected">Rejected</option>
             </select>
+
+            {filteredObservations.length > 0 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => bulkUpdateFilteredStatus("accepted")}
+                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Accept Filtered ({filteredObservations.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkUpdateFilteredStatus("pending")}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Reset Filtered
+                </button>
+              </div>
+            )}
           </section>
 
           {observations.length === 0 ? (
@@ -672,51 +734,93 @@ export default function ResultsPage() {
                       </div>
 
                       {/* Visual Source Page Preview */}
-                      {previewPage !== null && (
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                            <span className="text-xs font-semibold text-slate-700">
-                              Source Page Preview: Page {previewPage}
-                            </span>
-                            {citedPages.length > 1 && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {citedPages.map((pg) => (
-                                  <button
-                                    key={pg}
-                                    type="button"
-                                    onClick={() => {
-                                      setPreviewError(false);
-                                      setPreviewPage(pg);
-                                    }}
-                                    className={`rounded px-2 py-0.5 text-xs font-medium ${
-                                      previewPage === pg
-                                        ? "bg-blue-700 text-white"
-                                        : "border border-slate-300 bg-white text-slate-700"
-                                    }`}
-                                  >
-                                    p.{pg}
-                                  </button>
-                                ))}
+                      {previewPage !== null && (() => {
+                        const pageSnippets = selectedObs.evidence
+                          .filter((e) => e.page === previewPage)
+                          .map((e) => e.snippet);
+                        const previewSrc = pagePreviewUrl(
+                          result.report_id,
+                          previewPage,
+                          pageSnippets
+                        );
+                        return (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                              <span className="text-xs font-semibold text-slate-700">
+                                Source Page Preview: Page {previewPage}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {citedPages.length > 1 && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {citedPages.map((pg) => (
+                                      <button
+                                        key={pg}
+                                        type="button"
+                                        onClick={() => {
+                                          setPreviewError(false);
+                                          setPreviewPage(pg);
+                                        }}
+                                        className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                          previewPage === pg
+                                            ? "bg-blue-700 text-white"
+                                            : "border border-slate-300 bg-white text-slate-700"
+                                        }`}
+                                      >
+                                        p.{pg}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                                <a
+                                  href={previewSrc}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs font-medium text-blue-700 hover:underline"
+                                >
+                                  Open full size
+                                </a>
                               </div>
+                            </div>
+                            {previewError ? (
+                              <p className="py-4 text-center text-xs text-slate-500">
+                                Page preview unavailable (the server cache may
+                                have expired or restarted; re-run analysis to
+                                view page renders).
+                              </p>
+                            ) : (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={previewSrc}
+                                alt={`PDF page ${previewPage}`}
+                                onError={() => setPreviewError(true)}
+                                className="max-h-96 w-full rounded border border-slate-200 bg-white object-contain"
+                              />
                             )}
                           </div>
-                          {previewError ? (
-                            <p className="py-4 text-center text-xs text-slate-500">
-                              Page preview unavailable (the server cache may have
-                              expired or restarted; re-run analysis to view page
-                              renders).
-                            </p>
-                          ) : (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={pagePreviewUrl(result.report_id, previewPage)}
-                              alt={`PDF page ${previewPage}`}
-                              onError={() => setPreviewError(true)}
-                              className="max-h-96 w-full rounded border border-slate-200 bg-white object-contain"
-                            />
-                          )}
-                        </div>
-                      )}
+                        );
+                      })()}
+
+                      <div>
+                        <label
+                          htmlFor={`note-${selectedObs.obs_id}`}
+                          className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+                        >
+                          Officer Remarks (Optional, Included in Exports)
+                        </label>
+                        <textarea
+                          id={`note-${selectedObs.obs_id}`}
+                          rows={2}
+                          value={selectedObs.reviewer_note || ""}
+                          onChange={(e) =>
+                            updateReviewerNote(
+                              selectedObs.obs_id,
+                              e.target.value
+                            )
+                          }
+                          placeholder="Add appraisal committee notes or verification remarks..."
+                          className="mt-1.5 w-full rounded-lg border border-slate-300 p-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                        />
+                      </div>
 
                       <div className="border-t border-slate-200 pt-4">
                         <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -1030,7 +1134,7 @@ export default function ResultsPage() {
             </p>
             {result.stats.skipped_rules.length === 0 ? (
               <p className="mt-3 text-xs font-medium text-emerald-700">
-                All 8 validation rules (R1-R8) had enough extracted data to run.
+                All 10 validation rules (R1-R10) had enough extracted data to run.
               </p>
             ) : (
               <ul className="mt-3 space-y-1.5 text-xs">
