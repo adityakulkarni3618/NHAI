@@ -104,10 +104,14 @@ def test_page_preview_png_and_reviewed_docx_export() -> None:
     body = err_resp.json()
     report_id = body["report_id"]
 
-    png_resp = client.get(f"/report/{report_id}/page/17.png")
+    png_resp = client.get(f"/report/{report_id}/page/17.png?q=Granular%20Sub-Base|165,000,000")
     assert png_resp.status_code == 200
     assert png_resp.headers["content-type"] == "image/png"
     assert png_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    plain_png = client.get(f"/report/{report_id}/page/17.png")
+    assert plain_png.status_code == 200
+    assert png_resp.content != plain_png.content
 
     oob_resp = client.get(f"/report/{report_id}/page/999.png")
     assert oob_resp.status_code == 404
@@ -115,6 +119,7 @@ def test_page_preview_png_and_reviewed_docx_export() -> None:
     edited_obs = body["observations"]
     edited_obs[0]["status"] = "accepted"
     edited_obs[0]["finding"] = "OFFICER VERIFIED: Traffic mismatch confirmed."
+    edited_obs[0]["reviewer_note"] = "Confirmed against axle load sheet."
 
     docx_resp = client.post(
         "/export/docx",
@@ -125,6 +130,26 @@ def test_page_preview_png_and_reviewed_docx_export() -> None:
     full_text = "\n".join(p.text for p in doc.paragraphs)
     assert "OFFICER VERIFIED: Traffic mismatch confirmed." in full_text
     assert "Review Status: accepted" in full_text
+    assert "Officer Remarks: Confirmed against axle load sheet." in full_text
+
+
+def test_list_rules_endpoint() -> None:
+    resp = client.get("/rules")
+    assert resp.status_code == 200
+    rules = resp.json()
+    assert [r["id"] for r in rules] == [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+    ]
+    assert all(r["code_reference"] and r["severity"] for r in rules)
 
 
 def test_analyze_package_multi_pdf_combines_volumes() -> None:

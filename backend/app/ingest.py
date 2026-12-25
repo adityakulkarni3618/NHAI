@@ -205,13 +205,35 @@ def ingest_pdfs(
     )
 
 
-def render_page_png(pdf_bytes: bytes, zero_based_index: int, dpi: int = 144) -> bytes:
-    """Render a single PDF page to PNG bytes for visual verification."""
+def render_page_png(
+    pdf_bytes: bytes,
+    zero_based_index: int,
+    dpi: int = 144,
+    highlight_terms: list[str] | None = None,
+) -> bytes:
+    """Render a single PDF page to PNG bytes, optionally highlighting matched evidence phrases."""
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
         if zero_based_index < 0 or zero_based_index >= len(doc):
             raise IndexError("Page index out of range")
-        pix = doc[zero_based_index].get_pixmap(dpi=dpi)
+        page = doc[zero_based_index]
+        if highlight_terms:
+            for raw_term in highlight_terms:
+                term = raw_term.strip()
+                if len(term) < 2:
+                    continue
+                rects = page.search_for(term)
+                for rect in rects[:8]:
+                    shape = page.new_shape()
+                    shape.draw_rect(rect)
+                    shape.finish(
+                        color=(0.88, 0.35, 0.08),
+                        fill=(1.0, 0.92, 0.35),
+                        fill_opacity=0.35,
+                        width=1.2,
+                    )
+                    shape.commit()
+        pix = page.get_pixmap(dpi=dpi)
         return pix.tobytes("png")
     finally:
         doc.close()

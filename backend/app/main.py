@@ -23,7 +23,7 @@ from app.observations import (
     export_observations_csv,
     export_observations_docx,
 )
-from app.rules import SkippedRule, run_rules
+from app.rules import SkippedRule, get_registered_rules, run_rules
 
 logger = logging.getLogger("dprguard.api")
 
@@ -176,6 +176,20 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/rules")
+def list_rules() -> list[dict[str, str]]:
+    """Return all registered validation rules with their severity and code references."""
+    return [
+        {
+            "id": rule.id,
+            "title": rule.title,
+            "severity": rule.severity,
+            "code_reference": rule.code_reference,
+        }
+        for rule in get_registered_rules()
+    ]
+
+
 @app.post("/analyze")
 async def analyze_dpr(file: Annotated[UploadFile, File(...)]) -> dict[str, object]:
     filename, pdf_bytes, _ = await _read_validated_pdf(file, 0)
@@ -281,13 +295,18 @@ def export_reviewed_docx(payload: ReviewedDocxRequest) -> Response:
 
 
 @app.get("/report/{report_id}/page/{page_no}.png")
-def preview_report_page(report_id: str, page_no: int) -> Response:
-    """Render a 1-based page from the uploaded/sample PDF as a PNG for visual verification."""
+def preview_report_page(
+    report_id: str,
+    page_no: int,
+    q: str | None = None,
+) -> Response:
+    """Render a 1-based page from the uploaded/sample PDF as a PNG, with optional evidence highlight."""
     entry = _get_stored_report(report_id)
     if page_no < 1 or page_no > len(entry.page_sources):
         raise HTTPException(status_code=404, detail="Requested page number out of range.")
     pdf_bytes, local_idx = entry.page_sources[page_no - 1]
-    png_bytes = render_page_png(pdf_bytes, local_idx)
+    highlight_terms = [part.strip() for part in q.split("|") if part.strip()] if q else None
+    png_bytes = render_page_png(pdf_bytes, local_idx, highlight_terms=highlight_terms)
     return Response(
         content=png_bytes,
         media_type="image/png",
