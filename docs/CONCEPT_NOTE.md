@@ -13,19 +13,19 @@ National Highway Detailed Project Reports (DPRs) often span thousands of pages a
 
 Rather than acting as an open-ended document chatbot, DPRGuard splits **numerical verification** from **report drafting**:
 - **Deterministic Extraction**: Parses PDF text and tables into typed fields (`ProjectRecord`) with exact `(page, chapter, source_text_snippet, confidence)` metadata. Unfound fields stay `null` with `confidence = 0.0`.
-- **Rule-Based Validation**: Runs auditable consistency, arithmetic, and standards checks (`R1`-`R8`), attaching page citations, extracted snippets, and IRC/MoRTH references to every finding.
+- **Rule-Based Validation**: Runs auditable consistency, arithmetic, and standards checks (`R1`-`R10`), attaching page citations, extracted snippets, and IRC/MoRTH references to every finding.
 - **NHAI Severity Tiers**: Classifies observations as `Critical`, `Major`, `Minor`, or `Advisory` with suggested compliance actions.
-- **Officer Sign-Off**: Every observation starts as `pending` in the workbench so the reviewing officer can `Accept`, `Edit`, or `Reject` findings before exporting CSV or DOCX reports.
+- **Officer Sign-Off**: Every observation starts as `pending` in the workbench so the reviewing officer can `Accept`, `Edit`, `Reject`, or annotate findings before exporting CSV or DOCX reports.
 
 ## 3. Pipeline Architecture
-1. **Ingestion (`ingest.py`)**: Reads PDF bytes via PyMuPDF and extracts tables via `pdfplumber`, tagging pages as `text`, `table`, `scanned`, or `drawing` with optional `pytesseract` OCR fallback.
+1. **Ingestion (`ingest.py`)**: Reads PDF bytes via PyMuPDF and extracts tables via `pdfplumber`, tagging pages as `text`, `table`, `scanned`, or `drawing` with optional `pytesseract` OCR fallback and highlighted evidence page previews.
 2. **Chapter Segmentation (`ingest.py`)**: Maps pages to chapters (`Chapter 1`-`Chapter 7`) by heading detection.
 3. **Structured Extraction (`extract.py`)**: Extracts project length, all cross-chapter design traffic values, subgrade CBR, geometric speed and lane width, chainage sections, culvert counts, BOQ line items, and land acquisition costs.
 4. **Standards Checklist (`required_chapters.yaml`)**: Externalizes required DPR chapters and links rules to IRC:37, IRC:SP:84, IRC:SP:13, MoRTH Specifications, and NHAI guidelines.
-5. **Validation Engine (`rules/checks.py`)**: Evaluates `R1`-`R8` with practical engineering tolerances (0.5% on chainage sum, INR 1 on BOQ rounding) and safe skipping when fields are absent.
+5. **Validation Engine (`rules/checks.py`)**: Evaluates `R1`-`R10` with practical engineering tolerances (0.5% on chainage sum, INR 1 on BOQ rounding, 0.01 km on chainage continuity) and safe skipping when fields are absent.
 6. **Observation Generator (`observations.py`)**: Formats `OBS-001...` items using deterministic templates, with an optional `LLM_POLISH` flag that falls back to templates if the API fails or alters any number.
-7. **API & Exports (`main.py`)**: Serves `/analyze`, `/analyze-sample/{variant}`, `/report/{id}.csv`, and `/report/{id}.docx` with a 25 MB PDF-only upload cap and no document logging.
-8. **Reviewer Dashboard (`frontend/`)**: Next.js interface for PDF upload, severity/status filtering, evidence inspection, officer review decisions, and CSV/DOCX downloads.
+7. **API & Exports (`main.py`)**: Serves `/rules`, `/analyze`, `/analyze-package`, `/analyze-sample/{variant}`, `/report/{id}.csv`, `/report/{id}.docx`, `/report/{id}/page/{page_no}.png`, and `/export/docx` with a 25 MB PDF-only upload cap and no document logging.
+8. **Reviewer Dashboard (`frontend/`)**: Next.js interface for single/multi-PDF upload, severity/status filtering, highlighted source page inspection, BOQ/chainage audit tables, officer review decisions, and CSV/DOCX downloads.
 
 ## 4. Key Advantages Over Generic AI Tools
 - **Reliable arithmetic**: BOQ multiplications (`Qty x Rate == Amount`), BOQ totals, and chainage sums run in deterministic Python code instead of LLM token prediction.

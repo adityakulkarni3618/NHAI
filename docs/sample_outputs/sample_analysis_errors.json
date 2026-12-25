@@ -1,5 +1,5 @@
 {
-  "report_id": "71d0e27052b5",
+  "report_id": "afafc8887f90",
   "filename": "dpr_with_errors.pdf",
   "record": {
     "project_length_km": {
@@ -539,6 +539,7 @@
       ],
       "suggested_action": "Reconcile the design traffic (msa) across Chapter 2 (Traffic Survey) and Chapter 4 (Pavement Design), and re-verify IRC:37 pavement layer thicknesses accordingly.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     },
     {
@@ -577,6 +578,7 @@
       ],
       "suggested_action": "Reconcile total project length in Chapter 1 with the Chapter 3 alignment chainage schedule and Schedule-A corridor limits.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     },
     {
@@ -603,6 +605,7 @@
       ],
       "suggested_action": "Update Chapter 5 cross-drainage structure inventory and Chapter 6 BOQ culvert line items so structure counts match across text, GADs, and estimates.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     },
     {
@@ -623,6 +626,7 @@
       ],
       "suggested_action": "Correct the arithmetic computation (Quantity x Unit Rate = Amount) in the Chapter 6 Bill of Quantities and regenerate dependent cost abstracts.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     },
     {
@@ -643,6 +647,7 @@
       ],
       "suggested_action": "Re-sum all BOQ line item amounts and update the BOQ Total and Abstract of Cost Summary in Chapter 6.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     },
     {
@@ -663,6 +668,7 @@
       ],
       "suggested_action": "Furnish the supporting Land Acquisition & R&R cost breakdown table in Chapter 7 to substantiate the lump-sum provision included in the Chapter 6 Cost Summary.",
       "status": "pending",
+      "reviewer_note": "",
       "polish_mode": "template"
     }
   ],
@@ -681,6 +687,6 @@
       "text": 16
     },
     "skipped_rules": [],
-    "processing_ms": 7761
+    "processing_ms": 1621
   }
 }

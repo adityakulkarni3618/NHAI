@@ -2,7 +2,7 @@
 
 Built for **NHAI Innovation Hackathon 8.0** (*Automating checks involved in the review and validation of Detailed Project Reports (DPRs) for National Highway projects*).
 
-DPRGuard parses highway DPR PDFs, extracts engineering and cost parameters with page-level provenance, runs deterministic consistency and arithmetic rules (`R1`-`R8`), and generates review observations (`Critical`, `Major`, `Minor`, `Advisory`) with CSV and DOCX export.
+DPRGuard parses highway DPR PDFs, extracts engineering and cost parameters with page-level provenance, runs deterministic consistency and arithmetic rules (`R1`-`R10`), and generates review observations (`Critical`, `Major`, `Minor`, `Advisory`) with CSV and DOCX export.
 
 ---
 
@@ -14,7 +14,7 @@ flowchart LR
     UI -->|POST /analyze| API[FastAPI Backend]
     API --> Ingest[Ingestion & Page Classifier\nPyMuPDF + pdfplumber + OCR fallback]
     Ingest --> Extract[Structured Extractor\nRegex + Table Parser]
-    Extract --> Rules[Rule Engine\nR1-R8 + YAML Checklist]
+    Extract --> Rules[Rule Engine\nR1-R10 + YAML Checklist]
     Rules --> Obs[Observation Generator\nTemplates + Optional Number-Guarded LLM]
     Obs --> Export[CSV / DOCX Exporter]
     Export -->|GET /report/id.csv & .docx| UI
@@ -28,13 +28,13 @@ flowchart LR
 .
 ├── backend/
 │   ├── app/
-│   │   ├── main.py              # FastAPI app (/health, /analyze, /analyze-package, /analyze-sample, /report/*, /export/docx)
-│   │   ├── ingest.py            # PDF/package ingestion, page classification, PNG render, OCR fallback, chapter map
+│   │   ├── main.py              # FastAPI app (/health, /rules, /analyze, /analyze-package, /analyze-sample, /report/*, /export/docx)
+│   │   ├── ingest.py            # PDF/package ingestion, page classification, highlighted PNG render, OCR fallback
 │   │   ├── extract.py           # Regex & table extraction -> ProjectRecord
 │   │   ├── observations.py      # Observation formatter, optional LLM polish, CSV/DOCX export
 │   │   └── rules/
 │   │       ├── base.py          # Rule ABC, Severity, Finding, Registry
-│   │       ├── checks.py        # Rules R1-R8
+│   │       ├── checks.py        # Rules R1-R10
 │   │       └── required_chapters.yaml
 │   ├── scripts/
 │   │   └── make_sample_dpr.py   # 25-page sample DPR generator (clean & planted-errors editions)
@@ -42,12 +42,13 @@ flowchart LR
 │   │   ├── dpr_clean.pdf        # Synthetic clean DPR (0 errors)
 │   │   ├── dpr_with_errors.pdf  # Synthetic DPR with 6 planted discrepancies
 │   │   └── planted_errors.json  # Ground-truth manifest (E1-E6)
-│   └── tests/                   # 23 pytest tests covering modules & API
+│   └── tests/                   # 26 pytest tests covering modules & API
 ├── frontend/
 │   ├── src/app/
-│   │   ├── page.tsx             # Single/multi-PDF upload, cold-start retry, sample demo buttons
-│   │   └── results/page.tsx     # Summary cards, page preview, BOQ/chainage audit, Accept/Edit/Reject, reviewed exports
+│   │   ├── page.tsx             # Single/multi-PDF upload, cold-start retry, live rule list, sample demo buttons
+│   │   └── results/page.tsx     # Summary cards, highlighted page preview, BOQ/chainage audit, bulk review, remarks
 │   └── vercel.json
+├── .github/workflows/ci.yml     # CI pipeline (ruff, pytest, next build)
 ├── docs/
 │   ├── CONCEPT_NOTE.md          # Hackathon Deliverable 1: Concept Note
 │   ├── TECHNICAL_DOCUMENTATION.md # Hackathon Deliverable 4: Technical Documentation
@@ -69,6 +70,8 @@ flowchart LR
 | `R6` | `E6` | `Major` | NHAI Model DPR Checklist | Land Acquisition cost in Ch. 6 Cost Summary (`185.00 Cr`) missing in Ch. 7 |
 | `R7` | - | `Major` | NHAI Standard DPR Format | Required DPR chapters check against `required_chapters.yaml` |
 | `R8` | - | `Minor` | IRC:SP:84 Cl. 2.2, 2.5 / IRC:37 | Design speed (`>= 100 km/h`), lane width (`>= 3.5 m`), and subgrade CBR (`>= 5%`) |
+| `R9` | - | `Major` | NHAI Works Manual / BOQ Check | Duplicate BOQ line item detection to prevent double-counted quantities |
+| `R10` | - | `Major` | IRC:SP:84 / NHAI Schedule-A | Chainage schedule gap and overlap check between consecutive alignment sections |
 
 ---
 

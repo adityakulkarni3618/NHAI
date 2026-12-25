@@ -52,20 +52,22 @@ Each extracted field uses the `ExtractedValue` schema:
 | `R6` | Land Acquisition Cross-Reference | `Major` | NHAI Model DPR Checklist | Flags if Land Acquisition cost appears in Ch. 6 summary but is missing or mismatched in Ch. 7. |
 | `R7` | Required DPR Chapters | `Major` | NHAI Standard DPR Format | Verifies all chapters in `required_chapters.yaml` (`Chapter 1`-`Chapter 7`) are present. |
 | `R8` | Geometric & Subgrade Thresholds | `Minor` | IRC:SP:84 Cl. 2.2, 2.5 / IRC:37 | Flags `design_speed < 100 km/h`, `lane_width < 3.5 m`, or `subgrade_cbr < 5%`. |
+| `R9` | Duplicate BOQ Line Items | `Major` | NHAI Works Manual | Flags repeated BOQ item descriptions to prevent double-counted quantities. |
+| `R10` | Chainage Gap & Overlap Check | `Major` | IRC:SP:84 / NHAI Schedule-A | Flags gaps or overlaps `> 0.01 km` between consecutive alignment sections. |
 
 All rules return `([], "not enough data: ...")` when prerequisite fields are null so partial PDFs never raise exceptions.
 
 ### 2.4 Observation Generator & Exports (`backend/app/observations.py`)
-- Converts findings into `OBS-001`..`OBS-NNN` with `status="pending"`.
+- Converts findings into `OBS-001`..`OBS-NNN` with `status="pending"` and optional `reviewer_note`.
 - Uses deterministic templates by default (`LLM_POLISH=false`).
 - When `LLM_POLISH=true`, checks that all numeric tokens in the rewritten text match the original (`_numbers_preserved`); any API error or number mismatch reverts to template text (`polish_mode="template_fallback"`).
-- Exports UTF-8 CSV and formatted DOCX (`python-docx`) with officer review notices and supporting page snippets.
+- Exports UTF-8 CSV and formatted DOCX (`python-docx`) with officer review notices, remarks, and supporting page snippets.
 
 ## 3. Accuracy & Performance Benchmark
 Evaluated on two generated 25-page synthetic DPRs (`backend/sample/dpr_clean.pdf` and `backend/sample/dpr_with_errors.pdf`):
 - **Planted Discrepancies Caught (`E1`-`E6`)**: **6 / 6 (100%)** (`OBS-001` through `OBS-006`, citing pages `2, 5, 8, 11, 14, 17, 18`).
 - **False Positives on Clean DPR**: **0 / 0** (`dpr_clean.pdf` returns 0 observations).
-- **Automated Test Suite**: `23 / 23` pytest cases passing across ingestion, multi-PDF packages, header aliases, rules `R1`-`R8`, page PNG rendering, observation exports/fallback, and API endpoints.
+- **Automated Test Suite**: `26 / 26` pytest cases passing across ingestion, multi-PDF packages, header aliases, rules `R1`-`R10`, highlighted page PNG rendering, observation exports/fallback, and API endpoints.
 - **Latency**: ~7.4 seconds locally on a 25-page PDF (9 table pages, 16 text pages).
 
 ## 4. Limitations & Future Work
