@@ -47,6 +47,14 @@ SUGGESTED_ACTIONS: dict[str, str] = {
         "Verify geometric design exceptions or low-CBR subgrade stabilization measures against "
         "IRC:SP:84 and IRC:37-2018 and record justification in the design report."
     ),
+    "R9": (
+        "Consolidate or clearly differentiate duplicate BOQ item entries in Chapter 6 so "
+        "quantities are not double-counted in the project cost abstract."
+    ),
+    "R10": (
+        "Correct chainage boundaries in Chapter 3 alignment schedules so consecutive sections "
+        "connect without unmapped gaps or overlapping stretches."
+    ),
 }
 
 
@@ -61,6 +69,7 @@ class Observation(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
     suggested_action: str
     status: Literal["pending", "accepted", "rejected"] = "pending"
+    reviewer_note: str = ""
     polish_mode: Literal["template", "llm", "template_fallback"] = "template"
 
 
@@ -181,6 +190,7 @@ def export_observations_csv(observations: list[Observation]) -> bytes:
             "evidence",
             "suggested_action",
             "status",
+            "reviewer_note",
         ]
     )
     for obs in observations:
@@ -200,6 +210,7 @@ def export_observations_csv(observations: list[Observation]) -> bytes:
                 evidence_str,
                 obs.suggested_action,
                 obs.status,
+                obs.reviewer_note,
             ]
         )
     return buf.getvalue().encode("utf-8")
@@ -240,6 +251,8 @@ def export_observations_docx(
             doc.add_paragraph(f"Observation: {obs.finding}")
             doc.add_paragraph(f"Suggested Compliance Action: {obs.suggested_action}")
             doc.add_paragraph(f"Review Status: {obs.status}")
+            if obs.reviewer_note.strip():
+                doc.add_paragraph(f"Officer Remarks: {obs.reviewer_note.strip()}")
             if obs.evidence:
                 doc.add_paragraph("Supporting Evidence:")
                 for ev in obs.evidence:

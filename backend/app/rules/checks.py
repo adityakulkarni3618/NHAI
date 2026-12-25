@@ -1,7 +1,8 @@
-"""Deterministic validation rules R1-R7 for highway DPR consistency and completeness."""
+"""Deterministic validation rules R1-R10 for highway DPR consistency and completeness."""
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
 import yaml
@@ -383,4 +384,89 @@ class TechnicalStandardsRule(Rule):
                 )
             )
 
+        return findings, None
+
+
+@register_rule
+class BoqDuplicateItemsRule(Rule):
+    id = "R9"
+    title = "Duplicate BOQ Line Item Detection"
+    severity = "Major"
+    code_reference = "NHAI Works Manual / BOQ De-duplication Check"
+
+    def check(self, record: ProjectRecord) -> tuple[list[Finding], str | None]:
+        if len(record.boq_lines) < 2:
+            return [], "not enough data: fewer than 2 BOQ lines extracted"
+
+        grouped: dict[str, list[ExtractedValue]] = {}
+        for line in record.boq_lines:
+            name = str(line.item.value or "").strip()
+            if not name:
+                continue
+            norm = " ".join(name.lower().split())
+            grouped.setdefault(norm, []).append(line.item)
+
+        findings: list[Finding] = []
+        for items in grouped.values():
+            if len(items) < 2:
+                continue
+            pages = ", ".join(f"p.{item.page}" for item in items if item.page is not None)
+            findings.append(
+                Finding(
+                    rule_id=self.id,
+                    title=self.title,
+                    severity=self.severity,
+                    code_reference=self.code_reference,
+                    chapter=items[0].chapter or "Chapter 6: BOQ & Cost",
+                    message=(
+                        f"Duplicate BOQ item '{items[0].value}' appears {len(items)} times "
+                        f"({pages}); verify whether quantity is double-counted."
+                    ),
+                    evidence=[_ev(item) for item in items],
+                )
+            )
+        return findings, None
+
+
+@register_rule
+class ChainageContinuityRule(Rule):
+    id = "R10"
+    title = "Chainage Schedule Gap & Overlap Check"
+    severity = "Major"
+    code_reference = "IRC:SP:84 / NHAI Schedule-A Corridor Continuity"
+
+    def check(self, record: ProjectRecord) -> tuple[list[Finding], str | None]:
+        valid_secs = [
+            s
+            for s in record.chainage_sections
+            if _as_float(s.from_km.value) is not None and _as_float(s.to_km.value) is not None
+        ]
+        if len(valid_secs) < 2:
+            return [], "not enough data: fewer than 2 chainage sections with start/end bounds"
+
+        ordered = sorted(valid_secs, key=lambda s: float(s.from_km.value))  # type: ignore[arg-type]
+        findings: list[Finding] = []
+        for prev_sec, curr_sec in itertools.pairwise(ordered):
+            prev_to = float(prev_sec.to_km.value)  # type: ignore[arg-type]
+            curr_from = float(curr_sec.from_km.value)  # type: ignore[arg-type]
+            diff = curr_from - prev_to
+            if abs(diff) <= 0.01:
+                continue
+
+            kind = "gap" if diff > 0 else "overlap"
+            findings.append(
+                Finding(
+                    rule_id=self.id,
+                    title=self.title,
+                    severity=self.severity,
+                    code_reference=self.code_reference,
+                    chapter=curr_sec.from_km.chapter or "Chapter 3: Geometric Design",
+                    message=(
+                        f"Chainage {kind} of {abs(diff):.3f} km between {prev_sec.section_id.value} "
+                        f"(ends km {prev_to:.3f}) and {curr_sec.section_id.value} "
+                        f"(starts km {curr_from:.3f})."
+                    ),
+                    evidence=[_ev(prev_sec.to_km), _ev(curr_sec.from_km)],
+                )
+            )
         return findings, None
