@@ -191,8 +191,8 @@ def test_analyze_package_multi_pdf_combines_volumes() -> None:
 def test_analyze_detects_r9_duplicate_boq_and_r10_chainage_gap(tmp_path: Path) -> None:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
     from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
     pdf_path = tmp_path / "r9_r10.pdf"
     doc = SimpleDocTemplate(str(pdf_path), pagesize=A4)
