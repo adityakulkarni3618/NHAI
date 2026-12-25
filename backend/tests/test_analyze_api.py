@@ -186,3 +186,47 @@ def test_analyze_package_multi_pdf_combines_volumes() -> None:
     png_vol2 = client.get(f"/report/{body['report_id']}/page/2.png")
     assert png_vol2.status_code == 200
     assert png_vol2.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_analyze_detects_r9_duplicate_boq_and_r10_chainage_gap(tmp_path: Path) -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    pdf_path = tmp_path / "r9_r10.pdf"
+    doc = SimpleDocTemplate(str(pdf_path), pagesize=A4)
+    styles = getSampleStyleSheet()
+    tbl_style = TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)])
+
+    story = [
+        Paragraph("Chapter 3: Geometric Design", styles["Heading1"]),
+        Table(
+            [
+                ["Section ID", "From Chainage", "To Chainage", "Length (km)"],
+                ["SEC-01", "km 0+000", "km 10+000", "10.0"],
+                ["SEC-02", "km 11+000", "km 20+000", "9.0"],
+            ]
+        ),
+        Paragraph("Chapter 6: BOQ & Cost", styles["Heading1"]),
+        Table(
+            [
+                ["Item Description", "Qty", "Unit", "Rate", "Amount"],
+                ["Box Culvert", "4", "nos", "100000", "400000"],
+                ["Box Culvert", "4", "nos", "100000", "400000"],
+                ["BOQ Total", "", "", "", "800000"],
+            ]
+        ),
+    ]
+    story[1].setStyle(tbl_style)
+    story[3].setStyle(tbl_style)
+    doc.build(story)
+
+    resp = client.post(
+        "/analyze",
+        files={"file": ("r9_r10.pdf", pdf_path.read_bytes(), "application/pdf")},
+    )
+    assert resp.status_code == 200
+    rule_ids = {obs["rule_id"] for obs in resp.json()["observations"]}
+    assert "R9" in rule_ids
+    assert "R10" in rule_ids

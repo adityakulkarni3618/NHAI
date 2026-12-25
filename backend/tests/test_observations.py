@@ -39,7 +39,13 @@ def test_observations_template_path_and_exports() -> None:
     csv_bytes = export_observations_csv(observations)
     rows = list(csv.reader(io.StringIO(csv_bytes.decode("utf-8"))))
     assert rows[0][0] == "obs_id"
+    assert rows[0][-1] == "reviewer_note"
     assert len(rows) == 7  # header + 6 observations
+
+    observations[0].reviewer_note = "Verified with site division."
+    csv_with_note = export_observations_csv(observations)
+    rows_with_note = list(csv.reader(io.StringIO(csv_with_note.decode("utf-8"))))
+    assert rows_with_note[1][-1] == "Verified with site division."
 
     docx_bytes = export_observations_docx(observations)
     doc = Document(io.BytesIO(docx_bytes))
