@@ -8,13 +8,16 @@ import {
   analyzeSample,
   csvDownloadUrl,
   exportReviewedDocx,
+  fetchRules,
   pagePreviewUrl,
 } from "@/lib/api";
+import { DEFAULT_RULES } from "@/lib/rules";
 import type {
   AnalyzeResponse,
   ExtractedValue,
   Observation,
   ReviewStatus,
+  RuleMeta,
   Severity,
 } from "@/lib/types";
 
@@ -53,6 +56,7 @@ function csvCell(val: string): string {
 export default function ResultsPage() {
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [observations, setObservations] = useState<Observation[]>([]);
+  const [rules, setRules] = useState<RuleMeta[]>(DEFAULT_RULES);
   const [activeTab, setActiveTab] = useState<ActiveTab>("observations");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewPage, setPreviewPage] = useState<number | null>(null);
@@ -80,6 +84,11 @@ export default function ResultsPage() {
     } catch {
       sessionStorage.removeItem(RESULT_STORAGE_KEY);
     }
+    fetchRules()
+      .then((list) => {
+        if (list.length > 0) setRules(list);
+      })
+      .catch(() => {});
   }, []);
 
   function persistObservations(updated: Observation[]) {
@@ -359,7 +368,14 @@ export default function ResultsPage() {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+          >
+            Print Summary
+          </button>
           <button
             type="button"
             onClick={exportReviewedCsv}
@@ -427,7 +443,7 @@ export default function ResultsPage() {
       </section>
 
       {/* Workspace Tabs */}
-      <nav className="mt-6 flex flex-wrap gap-2 border-b border-slate-200">
+      <nav className="no-print mt-6 flex flex-wrap gap-2 border-b border-slate-200">
         <button
           type="button"
           onClick={() => setActiveTab("observations")}
@@ -1121,6 +1137,79 @@ export default function ResultsPage() {
                     .join(", ") || "N/A"}
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-slate-900">
+              Validation Coverage Matrix ({rules.length} Rules)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Shows whether each rule passed, flagged discrepancies, or was
+              skipped due to missing prerequisite fields.
+            </p>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2.5">Rule</th>
+                    <th className="px-3 py-2.5">Check Title</th>
+                    <th className="px-3 py-2.5">Severity</th>
+                    <th className="px-3 py-2.5">Code Reference</th>
+                    <th className="px-3 py-2.5">Outcome</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rules.map((rule) => {
+                    const flaggedCount = observations.filter(
+                      (o) => o.rule_id === rule.id
+                    ).length;
+                    const skipped = result.stats.skipped_rules.find(
+                      (s) => s.rule_id === rule.id
+                    );
+                    return (
+                      <tr key={rule.id}>
+                        <td className="px-3 py-2 font-mono font-semibold text-slate-900">
+                          {rule.id}
+                        </td>
+                        <td className="px-3 py-2 font-medium text-slate-800">
+                          {rule.title}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                              SEVERITY_BADGE[rule.severity]
+                            }`}
+                          >
+                            {rule.severity}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {rule.code_reference}
+                        </td>
+                        <td className="px-3 py-2">
+                          {flaggedCount > 0 ? (
+                            <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-800">
+                              Flagged ({flaggedCount})
+                            </span>
+                          ) : skipped ? (
+                            <span
+                              title={skipped.note}
+                              className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700"
+                            >
+                              Skipped
+                            </span>
+                          ) : (
+                            <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                              Passed
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 

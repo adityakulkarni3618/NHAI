@@ -12,23 +12,11 @@ import {
   checkHealth,
   fetchRules,
 } from "@/lib/api";
+import { DEFAULT_RULES } from "@/lib/rules";
 import type { AnalyzeResponse, RuleMeta } from "@/lib/types";
 
 const MAX_MB = 25;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
-
-const DEFAULT_RULES: RuleMeta[] = [
-  { id: "R1", title: "Design Traffic Consistency Across Chapters", severity: "Critical", code_reference: "IRC:37-2018 Cl. 4.4" },
-  { id: "R2", title: "Project Length vs Chainage Schedule Sum", severity: "Critical", code_reference: "IRC:SP:84 / Schedule-A" },
-  { id: "R3", title: "Culvert Count Consistency (Structures vs BOQ)", severity: "Major", code_reference: "IRC:SP:13 / MoRTH" },
-  { id: "R4", title: "BOQ Line Arithmetic Verification (Qty x Rate)", severity: "Critical", code_reference: "NHAI Works Manual" },
-  { id: "R5", title: "BOQ Total Reconciliation Against Line Sum", severity: "Critical", code_reference: "NHAI Cost Estimate" },
-  { id: "R6", title: "Cross-Reference Completeness (Summary vs Ch. 7)", severity: "Major", code_reference: "NHAI DPR Checklist" },
-  { id: "R7", title: "Required DPR Chapters Completeness", severity: "Major", code_reference: "NHAI Standard Format" },
-  { id: "R8", title: "IRC Geometric & Subgrade Threshold Check", severity: "Minor", code_reference: "IRC:SP:84 / IRC:37" },
-  { id: "R9", title: "Duplicate BOQ Line Item Detection", severity: "Major", code_reference: "NHAI Works Manual" },
-  { id: "R10", title: "Chainage Schedule Gap & Overlap Check", severity: "Major", code_reference: "IRC:SP:84 / Schedule-A" },
-];
 
 type HealthStatus = "loading" | "waking" | "ok" | "error";
 
